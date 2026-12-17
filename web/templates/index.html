@@ -28,11 +28,12 @@
     -webkit-backdrop-filter:saturate(180%) blur(20px);
     backdrop-filter:saturate(180%) blur(20px);
     border-bottom:1px solid var(--line);
-    padding:14px 24px; display:flex; align-items:baseline; gap:14px;
+    padding:14px 24px; display:flex; align-items:baseline; gap:14px; flex-wrap:wrap; row-gap:2px;
   }
-  header.topbar h1{font-size:18px;margin:0;font-weight:600;letter-spacing:-.01em;display:flex;align-items:center;gap:8px}
+  header.topbar h1{font-size:18px;margin:0;font-weight:600;letter-spacing:-.01em;line-height:1.3;white-space:nowrap}
+  @media (max-width:560px){ header.topbar h1{white-space:normal} }
   header.topbar h1 .ver{
-    font-size:11.5px;font-weight:600;letter-spacing:0;
+    font-size:11.5px;font-weight:600;letter-spacing:0;vertical-align:middle;margin-left:6px;white-space:nowrap;
     color:#0071e3;background:rgba(0,113,227,.08);
     border:1px solid rgba(0,113,227,.16);
     padding:2px 8px;border-radius:99px;
@@ -301,7 +302,7 @@
   }
   @keyframes sp{to{transform:rotate(360deg)}}
   .pv-bar{display:flex;align-items:center;gap:10px;margin-top:10px;flex-wrap:wrap}
-  .pv-hint{color:var(--sub);font-size:12.5px}
+  .pv-hint{color:var(--sub);font-size:12.5px;flex:1 1 auto;min-width:200px}
   .pv-thumbs{display:flex;gap:8px;margin-top:10px;overflow-x:auto;padding-bottom:2px}
   .pv-thumbs img{height:62px;border-radius:8px;border:2px solid transparent;cursor:pointer;opacity:.7}
   .pv-thumbs img.on{border-color:var(--brand);opacity:1}
@@ -309,7 +310,7 @@
 </head>
 <body>
 <header class="topbar">
-  <h1>试卷重练 · 本地版 <span class="ver">v{{ version }}</span></h1>
+  <h1>上传试卷，还原成没做过的空白卷 <span class="ver">v{{ version }}</span></h1>
   <span class="tag">透视矫正 / 美化 / 手写擦除 / 印刷保护 / 手动兜底 · 全程离线，照片不上传</span>
 </header>
 <div style="max-width:1320px;margin:8px auto 0;padding:0 16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
@@ -394,9 +395,8 @@
   <section>
     <div class="export-bar" id="exportBar" style="display:none">
       <div class="tip">在当前页上<b>涂白残留</b>或<b>恢复误擦的印刷</b>，用箭头 / ← → 翻页，完成后导出 PDF。</div>
-      <button class="sm" id="backToPv">改裁剪范围</button>
-      <button class="sm" id="dlAutoPdf">下载自动版 PDF</button>
-      <button class="sm primary" id="exportPdf" style="width:auto;padding:8px 16px">导出编辑后 PDF</button>
+      <button class="sm" id="dlPage">下载当前页图片</button>
+      <button class="sm primary" id="exportPdf" style="width:auto;padding:8px 16px">导出 PDF</button>
     </div>
 
     <!-- 上传后的预览：程序先给出识别框和分页线，用户看不对就拖 -->
@@ -412,6 +412,8 @@
       <div class="pv-bar">
         <button class="sm" id="pvSplitBtn">这是对开双页，切开</button>
         <span class="pv-hint" id="pvHint">框看着不对，就拖四个角</span>
+        <button class="sm primary" id="pvRunBtn" style="width:auto;padding:6px 14px">确定，开始处理</button>
+        <button class="sm" id="pvBackBtn" style="display:none">返回结果</button>
       </div>
       <div class="pv-thumbs" id="pvThumbs"></div>
     </div>
@@ -453,7 +455,7 @@
           </div>
           <button class="sm undo-btn">撤销</button>
           <button class="sm orig-btn" title="按住查看矫正原图">看原图</button>
-          <button class="sm dl-page">下载 PNG</button>
+          <button class="sm" id="backToPv" title="回到识别区域，重新框选四角与分页线">改裁剪范围</button>
         </div>
 
         <div class="stagebox">
@@ -485,6 +487,8 @@ let editors = [];
 let pageMeta = [];      // 每页的元信息（name / 图片地址）
 let curIdx = 0;         // 当前正在编辑的页
 let jobName = "";       // 当前任务的文件名，显示在底部中间
+let hasResult = false;  // 是否已经出过一轮结果（决定裁剪页要不要给「返回结果」）
+let autoPdfUrl = null;  // 后端跑完自动生成的 PDF；用户没改过就直接给它
 
 /* ---------------- 上传与参数 ---------------- */
 const drop = $("drop"), fileInput = $("file");
@@ -588,7 +592,7 @@ async function detectOne(i){
       angle: j.angle | 0,
       dirty: false,
       url: j.preview_url,
-      msg: j.is_double ? "判为对开双页（分页线可拖）" : ("按单页处理 · " + (j.why || ""))
+      msg: j.is_double ? "判为对开双页 · 已按橙色中线分成左右两页（线可拖）" : ("按单页处理 · " + (j.why || ""))
     });
   }catch(e){
     pvState.set(i, { ok: false, msg: "页面识别失败，可直接处理", error: e.message });
@@ -607,6 +611,7 @@ function showPreview(i){
     $("pvLoading").style.display = "flex";
     $("pvMsg").textContent = "正在识别页面边界…";
     $("pvSplitBtn").style.visibility = "hidden";
+    syncPvActions();
     return;
   }
   $("pvLoading").style.display = "none";
@@ -615,6 +620,7 @@ function showPreview(i){
   if (!st.ok){
     $("pvSplitBtn").style.visibility = "hidden";
     $("pvHint").textContent = st.error ? ("识别没成功：" + st.error + "，仍可直接点开始处理") : "";
+    syncPvActions();
     const c = $("pvCanvas");
     c.getContext("2d").clearRect(0, 0, c.width, c.height);
     return;
@@ -637,16 +643,44 @@ function showPreview(i){
   img.src = st.url;
 }
 
+// 「确定，开始处理」（等同左侧开始处理）与「返回结果」的显隐状态，
+// 识别中/识别失败/识别成功三种情况都要保持一致
+function syncPvActions(){
+  const runB = $("pvRunBtn"), backB = $("pvBackBtn");
+  runB.style.display = (selectedFiles.length || jobId) ? "" : "none";
+  runB.textContent = hasResult ? "按新范围重新处理" : "确定，开始处理";
+  runB.disabled = $("runBtn").disabled;      // 处理中跟左侧按钮一起锁住
+  backB.style.display = hasResult ? "" : "none";
+}
+
 function updatePvBar(){
   const st = pvState.get(pvIdx);
   const btn = $("pvSplitBtn");
-  if (!st || !st.ok){ btn.style.visibility = "hidden"; return; }
+
+  syncPvActions();
+
+  if (!st || !st.ok){
+    btn.style.visibility = "hidden";
+    $("pvHint").textContent = "识别没成功也可以直接点「开始处理」";
+    return;
+  }
   btn.style.visibility = "visible";
   const cutting = st.splitChoice !== "none" && !!st.line;
   btn.textContent = cutting ? "这是单页，不用切" : "这是对开双页，切开";
-  $("pvHint").textContent = st.dirty
-    ? (selectedFiles.length > 1 ? "已按你的设置处理；点下面的小图换一张继续调" : "已按你的设置处理，可以直接点「开始处理」")
-    : (cutting ? "框或线不对，直接拖；不用管就按自动处理" : "框看着不对，就拖四个角");
+  let tip;
+  if (hasResult){
+    tip = (cutting ? "当前按双页切分；" : "当前按单页；")
+        + "改完框或线点右侧按钮会整页重跑，之前涂白/恢复的痕迹会丢";
+  } else if (st.dirty){
+    tip = selectedFiles.length > 1
+      ? "已按你的设置处理；点下面的小图换一张继续调"
+      : "已按你的设置处理，可以直接点「开始处理」";
+  } else if (cutting){
+    tip = "判为对开双页 · 已按橙线分成左右两页；线不对就拖，对了直接点「确定，开始处理」";
+  } else {
+    tip = "按单页处理；框不对就拖四个角，对了直接点「确定，开始处理」";
+  }
+  $("pvHint").textContent = tip;
 }
 
 /* 拖成退化四边形时后端会拒收（面积过小），提前拦一下并退回上一步 */
@@ -1010,6 +1044,20 @@ $("backToPv").addEventListener("click", () => {
   else { $("pvWrap").style.display = "none"; $("emptyHint").style.display = "block"; }
 });
 
+// 裁剪页里放弃修改：不重跑，直接回上一次的结果
+$("pvBackBtn").addEventListener("click", () => {
+  if (!hasResult) return;
+  $("pvWrap").style.display = "none";
+  $("emptyHint").style.display = "none";
+  $("editorWrap").style.display = "block";
+  $("exportBar").style.display = "flex";
+});
+
+// 裁剪页里的「确定，开始处理」：与左侧开始处理走同一套参数收集
+$("pvRunBtn").addEventListener("click", () => {
+  if (!$("runBtn").disabled) $("runBtn").click();
+});
+
 $("runBtn").addEventListener("click", async () => {
   if (!selectedFiles.length){ toast("请先选择试卷照片"); return; }
   // 重跑会重建结果，用户在上面涂白/恢复过的内容会丢，先把话说清楚
@@ -1018,6 +1066,7 @@ $("runBtn").addEventListener("click", async () => {
     if (!ok) return;
   }
   $("runBtn").disabled = true;
+  syncPvActions();                            // 裁剪页那个「确定」跟着一起锁
   $("errbox").style.display = "none";
   $("log").style.display = "block";
   $("log").textContent = "";
@@ -1076,6 +1125,7 @@ $("runBtn").addEventListener("click", async () => {
     showError(err.message);
   }finally{
     $("runBtn").disabled = false;
+    syncPvActions();
   }
 });
 
@@ -1122,12 +1172,14 @@ function poll(){
       } else if (j.status === "done"){
         clearInterval(pollTimer);
         $("runBtn").disabled = false;
+        syncPvActions();
         setProgress(100, "完成");
         setStatus("done", "处理完成，可在下方手动微调并导出");
         renderPages(j);
       } else if (j.status === "error"){
         clearInterval(pollTimer);
         $("runBtn").disabled = false;
+        syncPvActions();
         setStatus("error", "处理失败");
         showError(j.error || "未知错误");
       }
@@ -1215,6 +1267,7 @@ function setCurPage(i){
 }
 
 function renderPages(data){
+  hasResult = true;                          // 有结果了，裁剪页才会出现「返回结果」
   $("emptyHint").style.display = "none";
   $("pvWrap").style.display = "none";      // 结果出来先收起预览，想改范围用「改裁剪范围」叫回来
   $("exportBar").style.display = "flex";
@@ -1440,7 +1493,7 @@ function renderPages(data){
   gtb.querySelector(".zoom-out").onclick = () => { const ed = curEd(); if (ed) ed.zoomOut(); };
   gtb.querySelector(".zoom-fit").onclick = () => { const ed = curEd(); if (ed) ed.fit(); };
   gtb.querySelector(".undo-btn").onclick = () => { const ed = curEd(); if (ed) ed.undo(); };
-  gtb.querySelector(".dl-page").onclick  = () => { const ed = curEd(); if (ed) ed.download(); };
+  $("dlPage").onclick = () => { const ed = curEd(); if (ed) ed.download(); };
   const origBtn = gtb.querySelector(".orig-btn");
   origBtn.addEventListener("pointerdown", e => {
     e.preventDefault();
@@ -1451,17 +1504,18 @@ function renderPages(data){
 
   setCurPage(0);
 
-  const autoBtn = $("dlAutoPdf");
-  if (data.pdf_url){
-    autoBtn.style.display = "";
-    autoBtn.onclick = () => window.open(data.pdf_url, "_blank");
-  } else {
-    autoBtn.style.display = "none";
-  }
+  // 后端生成的自动版 PDF 地址：用户一笔没改时直接用它，不重新编码
+  autoPdfUrl = data.pdf_url || null;
 
-  // 导出编辑后 PDF
+  // 导出 PDF：一笔没改就直接给后端自动版（快、不重编码），改过才用画布重新合成
   $("exportPdf").onclick = async (e) => {
     const btn = e.currentTarget;
+    const edited = editors.some(ed => ed.undoStack && ed.undoStack.length > 0);
+    if (!edited && autoPdfUrl){
+      window.open(autoPdfUrl, "_blank");
+      toast("没有手动修改，直接下载自动生成的 PDF");
+      return;
+    }
     btn.disabled = true;
     btn.textContent = "正在合成 PDF…";
     try{
@@ -1478,15 +1532,15 @@ function renderPages(data){
       const blob = await r.blob();
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = "试卷重练_手动编辑.pdf";
+      a.download = "试卷重练.pdf";
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-      toast("已导出编辑后的 PDF");
+      toast("已导出 PDF");
     }catch(err){
       toast(err.message);
     }finally{
       btn.disabled = false;
-      btn.textContent = "导出编辑后 PDF";
+      btn.textContent = "导出 PDF";
     }
   };
 }

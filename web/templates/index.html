@@ -1,0 +1,1495 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>试卷重练 · 本地版 v{{ version }}</title>
+<style>
+  :root{
+    --bg:#f2f2f7; --card:#ffffff; --line:rgba(60,60,67,.12); --ink:#1d1d1f;
+    --sub:#6e6e73; --brand:#0071e3; --brand-d:#0062c4; --ok:#34c759;
+    --warn:#ff9f0a; --danger:#ff3b30; --radius:16px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:
+      radial-gradient(1200px 600px at 50% -240px, #ffffff 0%, rgba(255,255,255,0) 62%),
+      var(--bg);
+    color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","PingFang SC","Helvetica Neue","Microsoft YaHei",sans-serif;
+    font-size:14px; line-height:1.6;
+    -webkit-font-smoothing:antialiased;
+    -moz-osx-font-smoothing:grayscale;
+  }
+  header.topbar{
+    position:sticky; top:0; z-index:20;
+    background:rgba(255,255,255,.72);
+    -webkit-backdrop-filter:saturate(180%) blur(20px);
+    backdrop-filter:saturate(180%) blur(20px);
+    border-bottom:1px solid var(--line);
+    padding:14px 24px; display:flex; align-items:baseline; gap:14px;
+  }
+  header.topbar h1{font-size:18px;margin:0;font-weight:600;letter-spacing:-.01em;display:flex;align-items:center;gap:8px}
+  header.topbar h1 .ver{
+    font-size:11.5px;font-weight:600;letter-spacing:0;
+    color:#0071e3;background:rgba(0,113,227,.08);
+    border:1px solid rgba(0,113,227,.16);
+    padding:2px 8px;border-radius:99px;
+    font-variant-numeric:tabular-nums;
+  }
+  header.topbar .tag{color:var(--sub);font-size:12.5px}
+  .layout{
+    max-width:1440px; margin:0 auto; padding:22px 24px 60px;
+    display:grid; grid-template-columns:360px minmax(0,1fr); gap:22px; align-items:start;
+  }
+  @media (max-width:980px){ .layout{grid-template-columns:1fr} }
+  .card{
+    background:var(--card);
+    border:1px solid rgba(0,0,0,.04);
+    border-radius:var(--radius);
+    padding:18px 18px 16px; margin-bottom:18px;
+    min-width:0;
+    box-shadow:0 1px 2px rgba(0,0,0,.04), 0 8px 24px rgba(0,0,0,.05);
+  }
+  .card h2{
+    font-size:14px;margin:0 0 14px;font-weight:600;
+    display:flex;align-items:center;gap:9px;letter-spacing:-.01em;
+  }
+  .card h2 .n{
+    display:inline-flex;width:22px;height:22px;border-radius:50%;
+    background:#f2f2f7;color:#86868b;
+    font-size:12px;align-items:center;justify-content:center;font-weight:600;flex:none;
+  }
+  .drop{
+    border:1.5px dashed #d2d2d7; border-radius:14px; padding:24px 14px;
+    text-align:center; color:var(--sub); cursor:pointer;
+    transition:background .18s ease, border-color .18s ease, color .18s ease, transform .18s ease;
+    background:#fbfbfd;
+  }
+  .drop:hover,.drop.over{border-color:var(--brand);background:#f2f8ff;color:var(--brand-d)}
+  .drop:active{transform:scale(.996)}
+  .drop .fname{color:var(--ink);font-weight:600;margin-top:6px;word-break:break-all}
+  .row{margin-bottom:14px}
+  .row:last-child{margin-bottom:0}
+  label.lab{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-weight:600;font-size:13px}
+  label.lab .val{color:var(--brand);font-variant-numeric:tabular-nums;font-weight:600}
+  input[type=range]{
+    width:100%;-webkit-appearance:none;appearance:none;height:22px;background:transparent;
+    accent-color:var(--brand);cursor:pointer;
+  }
+  input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:99px;background:#e5e5ea}
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;width:20px;height:20px;border-radius:50%;background:#fff;
+    margin-top:-8px;box-shadow:0 1px 4px rgba(0,0,0,.26), 0 0 0 .5px rgba(0,0,0,.06);
+  }
+  input[type=checkbox]{
+    -webkit-appearance:none;appearance:none;
+    width:40px;height:24px;border-radius:99px;background:#e5e5ea;
+    position:relative;cursor:pointer;transition:background .22s ease;
+    margin:0 10px 0 0;vertical-align:-7px;flex:none;border:none;
+  }
+  input[type=checkbox]::after{
+    content:"";position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;
+    background:#fff;box-shadow:0 2px 5px rgba(0,0,0,.22);transition:left .22s ease;
+  }
+  input[type=checkbox]:checked{background:var(--ok)}
+  input[type=checkbox]:checked::after{left:18px}
+  .hint{color:var(--sub);font-size:12px;margin-top:5px;line-height:1.55}
+  .chkline{display:flex;align-items:center;cursor:pointer;user-select:none;font-size:13px}
+  .chkline small{color:var(--sub);font-weight:400}
+  button{
+    font-family:inherit;font-size:13.5px;border-radius:10px;
+    border:1px solid rgba(0,0,0,.08);
+    background:#fff;color:var(--ink);padding:9px 14px;cursor:pointer;
+    transition:background .15s ease, border-color .15s ease, transform .08s ease, opacity .15s ease;
+    box-shadow:0 1px 2px rgba(0,0,0,.04);
+  }
+  button:hover:not(:disabled){background:#f5f5f7;border-color:rgba(0,0,0,.12)}
+  button:active:not(:disabled){transform:scale(.98)}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  button.primary{
+    background:var(--brand);border-color:transparent;color:#fff;font-weight:600;
+    width:100%;padding:12px;border-radius:12px;
+    box-shadow:0 1px 2px rgba(0,113,227,.22), 0 6px 16px rgba(0,113,227,.20);
+  }
+  button.primary:hover:not(:disabled){background:var(--brand-d)}
+  button.ghost{background:#fff}
+  button.sm{padding:6px 12px;font-size:12.5px;border-radius:9px}
+  button.active{background:#e8f2ff;border-color:rgba(0,113,227,.3);color:var(--brand-d);font-weight:600}
+  .btnrow{display:flex;gap:8px;flex-wrap:wrap}
+  .btnrow > button{flex:1 1 auto}
+  pre.log{
+    background:#1c1c1e;color:#d1d1d6;border-radius:12px;padding:12px 14px;
+    font-size:11.5px;line-height:1.6;max-height:210px;overflow:auto;margin:0;
+    white-space:pre-wrap;word-break:break-all;
+    font-family:"SF Mono",Menlo,Consolas,monospace;
+  }
+  .status{display:flex;align-items:center;gap:8px;font-size:13px;margin-bottom:10px;font-weight:600}
+  .shoot{
+    margin:12px 0 0;padding:11px 13px;border-radius:10px;
+    background:#f6f8fb;border:1px solid #e3e9f2;
+  }
+  .shoot .st{font-size:12px;font-weight:700;color:#3c6bb0;margin-bottom:6px}
+  .shoot ul{margin:0;padding-left:16px}
+  .shoot li{font-size:12px;line-height:1.72;color:#5b6472}
+  .shoot li b{color:#3d4653;font-weight:600}
+  .shoot-wide{
+    max-width:560px;margin:26px auto 0;text-align:left;
+    padding:15px 20px 14px;background:#fff;
+  }
+  .shoot-wide .st{font-size:13px;margin-bottom:8px}
+  .shoot-wide li{font-size:12.5px;line-height:1.85}
+  .dot{width:8px;height:8px;border-radius:50%;background:#c7c7cc}
+  .status.run .dot{background:var(--warn);animation:pulse 1s infinite}
+  .status.done .dot{background:var(--ok)}
+  .status.error .dot{background:var(--danger)}
+  @keyframes pulse{50%{opacity:.3}}
+  .empty{
+    border:1px dashed #d2d2d7;border-radius:var(--radius);
+    background:rgba(255,255,255,.7);
+    padding:64px 24px;text-align:center;color:var(--sub);
+  }
+  .empty .big{font-size:34px;margin-bottom:10px}
+  /* ---------- 单页浏览：多页共用一套工具栏与一个预览窗口 ---------- */
+  .page-card{display:none;margin-bottom:0}
+  .page-card.cur{display:block}
+  .gtoolbar{
+    display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+    padding:10px 12px;border-bottom:1px solid rgba(0,0,0,.05);
+  }
+  .gtoolbar .btnrow{flex:0 0 auto;flex-wrap:nowrap}
+  .gtoolbar .btnrow > button{flex:0 0 auto}
+  .gtoolbar .brush input{width:96px}
+  .gtoolbar .undo-btn{margin-left:auto}
+  .stagebox{position:relative;padding:10px 12px 6px}
+  .side-nav{
+    position:absolute;top:50%;transform:translateY(-50%);z-index:6;
+    width:44px;height:72px;border-radius:12px;
+    border:1px solid rgba(0,0,0,.06);background:rgba(255,255,255,.95);
+    box-shadow:0 2px 10px rgba(0,0,0,.12);
+    font-size:24px;line-height:1;color:#0a84ff;cursor:pointer;
+    display:flex;align-items:center;justify-content:center;
+    transition:box-shadow .15s,transform .15s,opacity .15s;
+  }
+  .side-nav:hover:not(:disabled){box-shadow:0 4px 16px rgba(0,0,0,.18);transform:translateY(-50%) scale(1.05)}
+  .side-nav:disabled{color:#c7c7cc;cursor:default;box-shadow:none;opacity:.55}
+  .side-nav.l{left:18px}
+  .side-nav.r{right:18px}
+  .pager{
+    position:relative;
+    display:flex;align-items:center;justify-content:space-between;gap:12px;
+    padding:8px 14px;border-top:1px solid rgba(0,0,0,.05);background:#fafafc;
+    border-radius:0 0 14px 14px;min-height:64px;
+  }
+  .thumbs{display:flex;gap:8px;align-items:center;overflow-x:auto;max-width:44%;padding:2px 0}
+  .thumb{
+    position:relative;width:40px;height:54px;border-radius:6px;overflow:hidden;
+    border:2px solid rgba(0,0,0,.08);background:#fff;cursor:pointer;flex:0 0 auto;
+    transition:border-color .15s,box-shadow .15s;
+  }
+  .thumb img{width:100%;height:100%;object-fit:cover;display:block}
+  .thumb:hover{border-color:rgba(10,132,255,.45)}
+  .thumb.cur{border-color:#0a84ff;box-shadow:0 0 0 3px rgba(10,132,255,.16)}
+  .thumb .no{
+    position:absolute;right:2px;bottom:1px;font-size:9.5px;color:#fff;
+    background:rgba(0,0,0,.55);border-radius:3px;padding:0 3px;line-height:1.35;
+  }
+  .pinfo{
+    position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+    max-width:40%;text-align:center;font-size:13px;color:#3a3a3c;font-weight:600;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  }
+  .pinfo .sub{color:#8e8e93;font-weight:400;margin-left:6px;font-size:12.5px}
+  .pcount{font-size:12.5px;color:#8e8e93;white-space:nowrap}
+  .page-head{display:flex;align-items:center;justify-content:space-between;gap:8px 14px;flex-wrap:wrap;margin-bottom:10px}
+  .page-head .title{font-weight:600;font-size:14.5px;letter-spacing:-.01em;flex:0 0 auto}
+  .toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end;flex:1 1 420px;min-width:0}
+  .brush{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--sub)}
+  .brush input{width:88px}
+  .seg{display:flex;gap:6px;flex-wrap:wrap;margin:2px 0 6px}
+  .seg .seg-btn{flex:1 1 0;min-width:72px;padding:7px 8px;font-size:12.5px}
+  /* 预览画布：默认按窗口自适应（fit），可放大/缩小后滚动查看 */
+  .canvas-wrap{
+    position:relative;width:100%;min-width:0;background:#f2f2f7;
+    border:1px solid rgba(0,0,0,.05);
+    border-radius:14px;overflow:auto;padding:8px;
+    max-height:calc(100vh - 300px);
+    box-shadow:inset 0 1px 2px rgba(0,0,0,.03);
+    overscroll-behavior:contain;
+  }
+  .canvas-stage{display:grid;place-items:center;margin:0 auto;width:max-content;min-width:100%}
+  .canvas-wrap canvas,
+  .canvas-wrap img.orig-overlay{
+    grid-area:1/1;display:block;
+    max-width:none;max-height:none;
+  }
+  .canvas-wrap canvas{touch-action:none;cursor:crosshair}
+  .canvas-wrap.dragging,.canvas-wrap.dragging canvas{cursor:grabbing}
+  .zoom{
+    display:flex;align-items:center;gap:1px;background:#f2f2f7;
+    border:1px solid rgba(0,0,0,.05);border-radius:10px;padding:2px 3px;
+  }
+  .zoom button.sm{
+    padding:4px 7px;min-width:26px;font-size:14px;line-height:1;
+    background:transparent;border-color:transparent;box-shadow:none;color:#3a3a3c;
+  }
+  .zoom button.sm:hover:not(:disabled){background:#fff;border-color:rgba(0,0,0,.08)}
+  .zoom button.fit{font-size:11.5px;padding:4px 8px}
+  .zoom .zv{
+    font-size:11.5px;color:var(--sub);min-width:42px;text-align:center;
+    font-variant-numeric:tabular-nums;user-select:none;
+  }
+  .orig-overlay{visibility:hidden;pointer-events:none}
+  .canvas-wrap.show-orig .orig-overlay{visibility:visible}
+  .canvas-wrap.show-orig canvas{visibility:hidden}
+  .prog-wrap{margin-top:14px}
+  .prog-bar{height:8px;border-radius:99px;background:#e5e5ea;overflow:hidden}
+  .prog-fill{
+    height:100%;width:0%;border-radius:99px;
+    background:linear-gradient(90deg,#0a84ff,#64d2ff);
+    transition:width .35s ease;
+  }
+  .prog-meta{display:flex;justify-content:space-between;font-size:12.5px;color:var(--sub);margin-top:8px}
+  .prog-meta b{color:var(--brand);font-variant-numeric:tabular-nums;font-weight:600}
+  .legend{display:flex;gap:16px;flex-wrap:wrap;color:var(--sub);font-size:12px;margin-top:10px}
+  .legend b{color:var(--ink)}
+  .export-bar{
+    position:sticky;bottom:14px;z-index:10;
+    background:rgba(255,255,255,.82);
+    -webkit-backdrop-filter:saturate(180%) blur(20px);
+    backdrop-filter:saturate(180%) blur(20px);
+    border:1px solid rgba(0,0,0,.06);border-radius:16px;
+    box-shadow:0 10px 30px rgba(0,0,0,.12);padding:12px 16px;
+    display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px;
+  }
+  .export-bar .tip{color:var(--sub);font-size:12.5px;flex:1 1 220px}
+  .toast{
+    position:fixed;left:50%;bottom:32px;transform:translateX(-50%) translateY(20px);
+    background:rgba(28,28,30,.92);color:#fff;padding:11px 20px;border-radius:14px;
+    font-size:13px;opacity:0;pointer-events:none;transition:.25s;z-index:99;max-width:80vw;
+    -webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);
+    box-shadow:0 8px 28px rgba(0,0,0,.24);
+  }
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  .errbox{
+    background:#fff2f1;border:1px solid #ffd6d2;color:#c1271b;border-radius:12px;
+    padding:11px 13px;font-size:12.5px;margin-top:10px;white-space:pre-wrap;
+  }
+
+  /* ---- 上传后的预览：识别框 + 分页线 ---- */
+  .pv{
+    background:var(--card);border:1px solid rgba(0,0,0,.04);border-radius:var(--radius);
+    padding:14px 14px 12px;box-shadow:0 1px 2px rgba(0,0,0,.04), 0 8px 24px rgba(0,0,0,.05);
+    margin-bottom:18px;
+  }
+  .pv-head{display:flex;align-items:baseline;gap:10px;margin-bottom:10px;flex-wrap:wrap}
+  .pv-title{font-weight:600;font-size:14px}
+  .pv-msg{color:var(--sub);font-size:12.5px}
+  .pv-stage{
+    position:relative;background:#ececf1;border-radius:12px;overflow:hidden;
+    display:flex;justify-content:center;align-items:center;min-height:240px;
+  }
+  .pv-stage canvas{max-width:100%;max-height:60vh;display:block;touch-action:none}
+  .pv-loading{
+    position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    gap:9px;background:rgba(242,242,247,.88);color:var(--sub);font-size:13px;
+  }
+  .spin{
+    width:14px;height:14px;border:2px solid rgba(0,0,0,.12);border-top-color:var(--brand);
+    border-radius:50%;display:inline-block;animation:sp .8s linear infinite;
+  }
+  @keyframes sp{to{transform:rotate(360deg)}}
+  .pv-bar{display:flex;align-items:center;gap:10px;margin-top:10px;flex-wrap:wrap}
+  .pv-hint{color:var(--sub);font-size:12.5px}
+  .pv-thumbs{display:flex;gap:8px;margin-top:10px;overflow-x:auto;padding-bottom:2px}
+  .pv-thumbs img{height:62px;border-radius:8px;border:2px solid transparent;cursor:pointer;opacity:.7}
+  .pv-thumbs img.on{border-color:var(--brand);opacity:1}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <h1>试卷重练 · 本地版 <span class="ver">v{{ version }}</span></h1>
+  <span class="tag">透视矫正 / 美化 / 手写擦除 / 印刷保护 / 手动兜底 · 全程离线，照片不上传</span>
+</header>
+<div style="max-width:1320px;margin:8px auto 0;padding:0 16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+  <span id="hwbar" style="font-size:13px;color:#6e6e73">正在检测硬件…</span>
+  <button class="sm" id="rescan" style="font-size:12px;padding:3px 10px">重新检测</button>
+</div>
+
+<main class="layout">
+  <!-- ============ 左：控制面板 ============ -->
+  <section>
+    <div class="card">
+      <h2><span class="n">1</span>选择试卷照片</h2>
+      <div class="drop" id="drop">
+        <div style="font-size:26px">📄</div>
+        <div>点击选择，或把照片拖到这里</div>
+        <div class="hint">可一次选多张 · 支持 JPG / PNG · 双页拍照自动切分左右页</div>
+        <div class="fname" id="fname"></div>
+        <button class="sm" id="clearFiles" style="display:none;margin-top:8px">清空</button>
+      </div>
+      <input type="file" id="file" accept="image/*" multiple style="display:none">
+    </div>
+
+    <div class="card">
+      <h2><span class="n">2</span>开始处理</h2>
+      <button class="primary" id="runBtn">开始处理</button>
+      <div class="status" id="status" style="margin-top:12px">
+        <span class="dot"></span><span id="statusText">等待上传照片</span>
+      </div>
+      <div class="prog-wrap" id="progWrap" style="display:none">
+        <div class="prog-bar"><div class="prog-fill" id="progFill"></div></div>
+        <div class="prog-meta"><span id="progStage">准备中…</span><b id="progPct">0%</b></div>
+      </div>
+      <pre class="log" id="log" style="display:none"></pre>
+      <div class="errbox" id="errbox" style="display:none"></div>
+    </div>
+
+    <div class="card">
+      <h2><span class="n">3</span>处理参数</h2>
+
+      <div class="row">
+        <label class="lab">分页方式</label>
+        <div class="hint" id="splitHint">选完照片后，右边会给出识别区域和分页线：切错了直接拖线，不想切就点「这是单页」。不理会就按自动判断处理。</div>
+      </div>
+
+      <div class="row">
+        <label class="lab">擦除强度</label>
+        <div class="seg" id="powerSeg">
+          <button class="sm seg-btn" data-power="mild">保守</button>
+          <button class="sm seg-btn active" data-power="normal">标准</button>
+          <button class="sm seg-btn" data-power="strong">强力</button>
+        </div>
+        <div class="hint">三档都不会动几何图形线和印刷文字。保守＝只净化纸面（去灰底、去纸边），原样保留笔迹；标准＝再擦掉页边手写笔记和页码；强力＝连正文里的手写也尝试擦，可能带走个别小字。</div>
+      </div>
+
+      <div class="row">
+        <label class="lab">擦除阈值（区外）<span class="val" id="thrVal">0.30</span></label>
+        <input type="range" id="thr" min="0.20" max="0.99" step="0.01" value="0.30">
+        <div class="hint">越低擦得越狠（残留少，但可能误伤印刷）；越高越保守。</div>
+      </div>
+
+      <div class="row">
+        <label class="chkline">
+          <input type="checkbox" id="ocr" checked>
+          <span>启用 RapidOCR 印刷保护 <small>（推荐）</small></span>
+        </label>
+        <div class="row" style="margin-top:8px">
+          <label class="lab">保护区内阈值<span class="val" id="thrOcrVal">0.45</span></label>
+          <input type="range" id="thrOcr" min="0.30" max="0.99" step="0.01" value="0.45">
+          <div class="hint">越高越保印刷，但同一行里的手写答案也可能被保留。0.45 为平衡档。</div>
+        </div>
+      </div>
+
+      <div class="row">
+        <label class="lab">分块大小（高级）<span class="val" id="tileVal">768</span></label>
+        <input type="range" id="tile" min="512" max="1536" step="128" value="768">
+        <div class="hint">越大越快、但细笔画（铅笔、淡蓝笔）越容易漏；越小越慢、越保细节。768 为默认；嫌慢可调到 1024（约快一倍）。</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 右：结果与手动编辑 ============ -->
+  <section>
+    <div class="export-bar" id="exportBar" style="display:none">
+      <div class="tip">在当前页上<b>涂白残留</b>或<b>恢复误擦的印刷</b>，用箭头 / ← → 翻页，完成后导出 PDF。</div>
+      <button class="sm" id="backToPv">改裁剪范围</button>
+      <button class="sm" id="dlAutoPdf">下载自动版 PDF</button>
+      <button class="sm primary" id="exportPdf" style="width:auto;padding:8px 16px">导出编辑后 PDF</button>
+    </div>
+
+    <!-- 上传后的预览：程序先给出识别框和分页线，用户看不对就拖 -->
+    <div class="pv" id="pvWrap" style="display:none">
+      <div class="pv-head">
+        <span class="pv-title">识别区域</span>
+        <span class="pv-msg" id="pvMsg">正在识别页面边界…</span>
+      </div>
+      <div class="pv-stage" id="pvStage">
+        <canvas id="pvCanvas"></canvas>
+        <div class="pv-loading" id="pvLoading"><span class="spin"></span>正在识别页面边界…</div>
+      </div>
+      <div class="pv-bar">
+        <button class="sm" id="pvSplitBtn">这是对开双页，切开</button>
+        <span class="pv-hint" id="pvHint">框看着不对，就拖四个角</span>
+      </div>
+      <div class="pv-thumbs" id="pvThumbs"></div>
+    </div>
+
+    <div class="empty" id="emptyHint">
+      <div class="big">🖊️</div>
+      处理完成后，这里会出现每一页。<br>
+      可直接在图上涂白、恢复、撤销，并导出 A4 PDF。
+      <div class="shoot shoot-wide">
+        <div class="st">拍照要点（直接决定识别效果）</div>
+        <ul>
+          <li><b>正对拍摄</b>：手机与卷面尽量平行，别斜着、别举高俯拍</li>
+          <li><b>拍全整页</b>：四边留一点余量，别把题号、边角裁掉</li>
+          <li><b>光线均匀</b>：别让手或手机的影子压在卷面上，避免一半亮一半暗</li>
+          <li><b>关掉美颜、HDR、滤镜</b>，用原相机默认分辨率；别用微信/QQ 压缩过的图</li>
+          <li><b>一页一张最稳</b>；一张拍左右两页也能自动切成两页，但别把书页拍弯</li>
+          <li><b>练习册别压在书本堆里拍</b>：把纸单独摊平，四周别留桌面、书脊</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- 单页浏览：多页共用一套工具栏和一个预览窗口，用翻页切换 -->
+    <div id="editorWrap" style="display:none">
+      <div class="card">
+        <div class="gtoolbar">
+          <div class="btnrow">
+            <button class="sm mode-btn active" data-mode="white">🖌️ 涂白</button>
+            <button class="sm mode-btn" data-mode="restore">↩️ 恢复印刷</button>
+          </div>
+          <div class="brush">笔刷
+            <input type="range" class="brush-size" min="4" max="200" step="1" value="24">
+            <span class="bs-val" id="bsVal">24</span>
+          </div>
+          <div class="zoom">
+            <button class="sm zoom-out" title="缩小（Ctrl + 滚轮）">−</button>
+            <span class="zv">100%</span>
+            <button class="sm zoom-in" title="放大（Ctrl + 滚轮）">+</button>
+            <button class="sm fit zoom-fit" title="恢复到适应窗口">适应</button>
+          </div>
+          <button class="sm undo-btn">撤销</button>
+          <button class="sm orig-btn" title="按住查看矫正原图">看原图</button>
+          <button class="sm dl-page">下载 PNG</button>
+        </div>
+
+        <div class="stagebox">
+          <button class="side-nav l" id="prevPage" title="上一页（←）">‹</button>
+          <div id="pages"></div>
+          <button class="side-nav r" id="nextPage" title="下一页（→）">›</button>
+        </div>
+
+        <div class="pager">
+          <div class="thumbs" id="thumbs"></div>
+          <div class="pinfo" id="pinfo"></div>
+          <div class="pcount" id="pcount"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+
+let selectedFiles = [];
+let jobId = null;
+let pollTimer = null;
+let editors = [];
+let pageMeta = [];      // 每页的元信息（name / 图片地址）
+let curIdx = 0;         // 当前正在编辑的页
+let jobName = "";       // 当前任务的文件名，显示在底部中间
+
+/* ---------------- 上传与参数 ---------------- */
+const drop = $("drop"), fileInput = $("file");
+drop.addEventListener("click", () => fileInput.click());
+fileInput.addEventListener("change", e => {
+  if (e.target.files.length) setFiles(e.target.files);
+});
+["dragenter","dragover"].forEach(ev =>
+  drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave","drop"].forEach(ev =>
+  drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", e => {
+  const fs = e.dataTransfer.files;
+  if (fs && fs.length) setFiles(fs);
+});
+
+function isImage(f){
+  return /^image\//.test(f.type) || /\.(jpe?g|png|bmp|webp)$/i.test(f.name);
+}
+
+/* 一次可选多张：点选、拖拽都支持；再次选择会累加，点「清空」重新开始 */
+function setFiles(list){
+  const arr = [];
+  for (let i = 0; i < list.length; i++){
+    const f = list[i];
+    if (isImage(f)) arr.push(f);
+  }
+  if (!arr.length){ toast("请选择图片文件"); return; }
+  const before = selectedFiles.length;
+  selectedFiles = selectedFiles.concat(arr);
+  renderFileList();
+  // 新加的第一张先跑识别：用户选完立刻能看到程序准备裁哪一块
+  const target = (pvIdx >= 0 && pvIdx < before) ? pvIdx : before;
+  pvIdx = target;
+  if (pvState.get(target)) showPreview(target);
+  else detectOne(target);
+}
+
+function renderFileList(){
+  const box = $("fname");
+  if (!selectedFiles.length){
+    box.innerHTML = "";
+    $("clearFiles").style.display = "none";
+    return;
+  }
+  const total = selectedFiles.reduce((s, f) => s + f.size, 0);
+  const names = selectedFiles.slice(0, 6).map(f => f.name).join("<br>");
+  const more = selectedFiles.length > 6 ? `<br>… 另外 ${selectedFiles.length - 6} 张` : "";
+  box.innerHTML = `<b>已选 ${selectedFiles.length} 张</b>（${(total/1024/1024).toFixed(2)} MB）<br>${names}${more}`;
+  $("clearFiles").style.display = "inline-block";
+}
+
+$("clearFiles").addEventListener("click", e => {
+  e.stopPropagation();
+  selectedFiles = [];
+  pvState.clear();
+  pvObjUrl.forEach(u => { try{ URL.revokeObjectURL(u); }catch(_){} });
+  pvObjUrl.clear();
+  pvIdx = -1;
+  $("pvWrap").style.display = "none";
+  $("pvThumbs").innerHTML = "";
+  renderFileList();
+});
+
+/* ---------------- 上传后预览：识别框 + 分页线 ----------------
+   点开照片就先调 /api/detect，把程序判的纸边和分页线画在图上。
+   不动就什么都不传（走原来的自动路径）；动了才把 corners / split_x / angle 带上。
+   angle 必须一起带：预览里的框是在「那个方向」的图上取的，
+   后端若重新判一次方向，坐标会整体错位。                              */
+const pvState = new Map();     // 文件序号 -> 预览状态
+let pvIdx = -1;                // 当前在预览第几张
+let pvImg = null;              // 当前底图
+let pvDrag = null;             // 拖动状态
+
+function pvIdxClamp(i){
+  return Math.max(0, Math.min(selectedFiles.length - 1, i));
+}
+
+async function detectOne(i){
+  const f = selectedFiles[i];
+  if (!f) return;
+  pvState.set(i, { loading: true, msg: "正在识别页面边界…" });
+  if (i === pvIdx) showPreview(i);
+  renderPvThumbs();
+
+  const fd = new FormData();
+  fd.append("file", f);
+  try{
+    const r = await fetch("/api/detect", { method: "POST", body: fd });
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.error || "检测失败");
+    pvState.set(i, {
+      ok: true,
+      scale: j.scale || 1,
+      pw: j.pw || 1, ph: j.ph || 1,
+      corners: j.corners.map(p => p.slice()),
+      line: j.line ? j.line.map(p => p.slice()) : null,
+      isDouble: !!j.is_double,
+      splitChoice: "auto",          // auto = 交给后端自己判，与旧行为一致
+      splitX: j.split_x == null ? 0.5 : j.split_x,
+      angle: j.angle | 0,
+      dirty: false,
+      url: j.preview_url,
+      msg: j.is_double ? "判为对开双页（分页线可拖）" : ("按单页处理 · " + (j.why || ""))
+    });
+  }catch(e){
+    pvState.set(i, { ok: false, msg: "页面识别失败，可直接处理", error: e.message });
+  }
+  if (i === pvIdx) showPreview(i);
+  renderPvThumbs();
+}
+
+function showPreview(i){
+  pvIdx = i;
+  const st = pvState.get(i);
+  $("pvWrap").style.display = "block";
+  $("emptyHint").style.display = "none";
+
+  if (!st || st.loading){
+    $("pvLoading").style.display = "flex";
+    $("pvMsg").textContent = "正在识别页面边界…";
+    $("pvSplitBtn").style.visibility = "hidden";
+    return;
+  }
+  $("pvLoading").style.display = "none";
+  $("pvMsg").textContent = st.msg || "";
+
+  if (!st.ok){
+    $("pvSplitBtn").style.visibility = "hidden";
+    $("pvHint").textContent = st.error ? ("识别没成功：" + st.error + "，仍可直接点开始处理") : "";
+    const c = $("pvCanvas");
+    c.getContext("2d").clearRect(0, 0, c.width, c.height);
+    return;
+  }
+
+  if (pvImg && pvImg.dataset.url === st.url && pvImg.complete){
+    drawPreview();
+    updatePvBar();
+    return;
+  }
+  const img = new Image();
+  img.dataset.url = st.url;
+  img.onload = () => {
+    if (pvIdx !== i) return;
+    pvImg = img;
+    drawPreview();
+    updatePvBar();
+  };
+  img.onerror = () => { $("pvMsg").textContent = "预览图加载失败"; };
+  img.src = st.url;
+}
+
+function updatePvBar(){
+  const st = pvState.get(pvIdx);
+  const btn = $("pvSplitBtn");
+  if (!st || !st.ok){ btn.style.visibility = "hidden"; return; }
+  btn.style.visibility = "visible";
+  const cutting = st.splitChoice !== "none" && !!st.line;
+  btn.textContent = cutting ? "这是单页，不用切" : "这是对开双页，切开";
+  $("pvHint").textContent = st.dirty
+    ? (selectedFiles.length > 1 ? "已按你的设置处理；点下面的小图换一张继续调" : "已按你的设置处理，可以直接点「开始处理」")
+    : (cutting ? "框或线不对，直接拖；不用管就按自动处理" : "框看着不对，就拖四个角");
+}
+
+/* 拖成退化四边形时后端会拒收（面积过小），提前拦一下并退回上一步 */
+function quadArea(p){
+  let s = 0;
+  for (let i = 0; i < p.length; i++){
+    const a = p[i], b = p[(i + 1) % p.length];
+    s += a[0] * b[1] - b[0] * a[1];
+  }
+  return Math.abs(s) / 2;
+}
+
+function drawPreview(){
+  const st = pvState.get(pvIdx);
+  if (!st || !st.ok || !pvImg) return;
+  const c = $("pvCanvas");
+  if (c.width !== st.pw || c.height !== st.ph){ c.width = st.pw; c.height = st.ph; }
+  const ctx = c.getContext("2d");
+  const W = c.width, H = c.height;
+  ctx.clearRect(0, 0, W, H);
+  ctx.drawImage(pvImg, 0, 0, W, H);
+
+  const pts = st.corners;
+  // 框外压暗：一眼能看出程序准备取哪一块
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 0, W, H);
+  ctx.moveTo(pts[0][0], pts[0][1]);
+  for (let k = 1; k < 4; k++) ctx.lineTo(pts[k][0], pts[k][1]);
+  ctx.closePath();
+  ctx.fillStyle = "rgba(20,20,25,.42)";
+  ctx.fill("evenodd");
+  ctx.restore();
+
+  const lw = Math.max(2, W / 800);
+  ctx.lineWidth = lw;
+  ctx.strokeStyle = "#2b8cff";
+  ctx.beginPath();
+  ctx.moveTo(pts[0][0], pts[0][1]);
+  for (let k = 1; k < 4; k++) ctx.lineTo(pts[k][0], pts[k][1]);
+  ctx.closePath();
+  ctx.stroke();
+
+  // 四角手柄
+  const r = Math.max(7, W / 150);
+  pts.forEach(p => {
+    ctx.beginPath();
+    ctx.arc(p[0], p[1], r, 0, Math.PI * 2);
+    ctx.fillStyle = "#ffffff";
+    ctx.fill();
+    ctx.lineWidth = Math.max(2, W / 700);
+    ctx.strokeStyle = "#2b8cff";
+    ctx.stroke();
+  });
+
+  // 分页线
+  if (st.line && st.splitChoice !== "none"){
+    const [a, b] = st.line;
+    ctx.save();
+    ctx.setLineDash([Math.max(10, W / 90), Math.max(6, W / 160)]);
+    ctx.lineWidth = Math.max(3, W / 520);
+    ctx.strokeStyle = "#ff9f0a";
+    ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+    ctx.restore();
+    const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+    ctx.beginPath();
+    ctx.arc(mx, my, Math.max(9, W / 120), 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(255,159,10,.9)";
+    ctx.fill();
+  }
+}
+
+/* 屏幕坐标 -> 画布坐标（画布内部分辨率与原图成比例，和 CSS 显示尺寸无关） */
+function pvPoint(e){
+  const c = $("pvCanvas"), r = c.getBoundingClientRect();
+  return [
+    (e.clientX - r.left) / r.width * c.width,
+    (e.clientY - r.top) / r.height * c.height,
+  ];
+}
+
+function pvHit(e){
+  const st = pvState.get(pvIdx);
+  if (!st || !st.ok) return null;
+  const [x, y] = pvPoint(e);
+  const c = $("pvCanvas"), r = c.getBoundingClientRect();
+  const tol = 16 * (c.width / Math.max(1, r.width));
+  let best = -1, bestD = tol;
+  st.corners.forEach((p, k) => {
+    const d = Math.hypot(p[0] - x, p[1] - y);
+    if (d < bestD){ bestD = d; best = k; }
+  });
+  if (best >= 0) return { kind: "corner", i: best };
+  if (st.line && st.splitChoice !== "none"){
+    const [a, b] = st.line;
+    const d = distToSeg(x, y, a, b);
+    if (d < tol) return { kind: "line" };
+  }
+  return null;
+}
+
+function distToSeg(px, py, a, b){
+  const vx = b[0] - a[0], vy = b[1] - a[1];
+  const len2 = vx * vx + vy * vy;
+  if (len2 < 1e-6) return Math.hypot(px - a[0], py - a[1]);
+  let t = ((px - a[0]) * vx + (py - a[1]) * vy) / len2;
+  t = Math.max(0, Math.min(1, t));
+  return Math.hypot(px - (a[0] + t * vx), py - (a[1] + t * vy));
+}
+
+/* 线在框内的参数位置 u（0~1）。用四点双线性参数化，比按屏幕 x 算准：
+   照片里的纸常常是斜的，直接用 x 会偏。 */
+function lineToU(st, p){
+  const [tl, tr, br, bl] = st.corners;
+  const mL = [(tl[0] + bl[0]) / 2, (tl[1] + bl[1]) / 2];
+  const mR = [(tr[0] + br[0]) / 2, (tr[1] + br[1]) / 2];
+  const vx = mR[0] - mL[0], vy = mR[1] - mL[1];
+  const len2 = vx * vx + vy * vy;
+  if (len2 < 1e-6) return 0.5;
+  let u = ((p[0] - mL[0]) * vx + (p[1] - mL[1]) * vy) / len2;
+  return Math.max(0.03, Math.min(0.97, u));
+}
+
+function lineFromU(st, u){
+  const [tl, tr, br, bl] = st.corners;
+  return [
+    [tl[0] + (tr[0] - tl[0]) * u, tl[1] + (tr[1] - tl[1]) * u],
+    [bl[0] + (br[0] - bl[0]) * u, bl[1] + (br[1] - bl[1]) * u],
+  ];
+}
+
+function bindPreview(){
+  const c = $("pvCanvas");
+  c.addEventListener("pointerdown", e => {
+    const st = pvState.get(pvIdx);
+    if (!st || !st.ok) return;
+    const hit = pvHit(e);
+    if (!hit) return;
+    const [x, y] = pvPoint(e);
+    pvDrag = hit.kind === "corner"
+      ? { kind: "corner", i: hit.i }
+      : { kind: "line", x, y };
+    c.setPointerCapture(e.pointerId);
+    c.style.cursor = "grabbing";
+    e.preventDefault();
+  });
+  c.addEventListener("pointermove", e => {
+    const st = pvState.get(pvIdx);
+    if (!st || !st.ok) return;
+    if (!pvDrag){
+      c.style.cursor = pvHit(e) ? "grab" : "default";
+      return;
+    }
+    const [x, y] = pvPoint(e);
+    if (pvDrag.kind === "corner"){
+      st.corners[pvDrag.i] = [
+        Math.max(0, Math.min(st.pw, x)),
+        Math.max(0, Math.min(st.ph, y)),
+      ];
+    }else{
+      const dx = x - pvDrag.x, dy = y - pvDrag.y;
+      pvDrag.x = x; pvDrag.y = y;
+      if (!st.line) return;
+      st.line = st.line.map(p => [
+        Math.max(0, Math.min(st.pw, p[0] + dx)),
+        Math.max(0, Math.min(st.ph, p[1] + dy)),
+      ]);
+      st.splitChoice = "both";
+      const mid = [(st.line[0][0] + st.line[1][0]) / 2,
+                   (st.line[0][1] + st.line[1][1]) / 2];
+      st.splitX = lineToU(st, mid);
+    }
+    st.dirty = true;
+    drawPreview();
+    updatePvBar();
+  });
+  const up = e => {
+    if (!pvDrag) return;
+    const st = pvState.get(pvIdx);
+    if (st && st.ok){
+      // 四边形面积太小的话后端会直接报错，这里先恢复成"整幅"让用户重拖
+      if (quadArea(st.corners) < st.pw * st.ph * 0.05){
+        toast("框太小了，已恢复；请把四个角拉开一点");
+        st.corners = [[0, 0], [st.pw, 0], [st.pw, st.ph], [0, st.ph]];
+        st.dirty = false;
+      }
+      drawPreview();
+    }
+    pvDrag = null;
+    $("pvCanvas").style.cursor = "default";
+    updatePvBar();
+    try{ $("pvCanvas").releasePointerCapture(e.pointerId); }catch(_){}
+  };
+  c.addEventListener("pointerup", up);
+  c.addEventListener("pointercancel", up);
+
+  $("pvSplitBtn").addEventListener("click", () => {
+    const st = pvState.get(pvIdx);
+    if (!st || !st.ok) return;
+    if (st.splitChoice === "none" || !st.line){
+      st.splitChoice = "both";
+      st.splitX = st.splitX || 0.5;
+      st.line = lineFromU(st, st.splitX);
+    }else{
+      st.splitChoice = "none";
+    }
+    st.dirty = true;
+    drawPreview();
+    updatePvBar();
+  });
+}
+bindPreview();
+
+const pvObjUrl = new Map();     // 缩略图用的 objectURL，避免每次重绘都新建
+function fileUrl(i){
+  if (!pvObjUrl.has(i)) pvObjUrl.set(i, URL.createObjectURL(selectedFiles[i]));
+  return pvObjUrl.get(i);
+}
+
+function renderPvThumbs(){
+  if (selectedFiles.length < 2){ $("pvThumbs").innerHTML = ""; return; }
+  const box = $("pvThumbs");
+  box.innerHTML = "";
+  selectedFiles.forEach((f, i) => {
+    const st = pvState.get(i);
+    const img = document.createElement("img");
+    img.src = (st && st.ok) ? st.url : fileUrl(i);
+    img.className = i === pvIdx ? "on" : "";
+    img.title = f.name;
+    img.addEventListener("click", () => {
+      showPreview(i);
+      if (!pvState.get(i)) detectOne(i);
+    });
+    box.appendChild(img);
+  });
+}
+
+/* ---------------- 硬件画像（首次扫描后缓存到 profile.json） ---------------- */
+async function loadHW(force){
+  try{
+    const r = await fetch(force ? "/api/hwinfo/rescan" : "/api/hwinfo",
+                          { method: force ? "POST" : "GET" });
+    const j = await r.json();
+    if (j.ok){
+      $("hwbar").textContent = "硬件：" + j.summary;
+    }
+  }catch(e){ /* 拿不到就不显示 */ }
+}
+$("rescan").addEventListener("click", async e => {
+  e.currentTarget.disabled = true;
+  e.currentTarget.textContent = "重新检测…";
+  await loadHW(true);
+  e.currentTarget.disabled = false;
+  e.currentTarget.textContent = "重新检测";
+});
+loadHW(false);
+
+$("thr").addEventListener("input", e => {
+  $("thrVal").textContent = (+e.target.value).toFixed(2);
+  syncPowerFromThr();
+});
+$("thrOcr").addEventListener("input", e => $("thrOcrVal").textContent = (+e.target.value).toFixed(2));
+$("tile").addEventListener("input", e => $("tileVal").textContent = e.target.value);
+$("ocr").addEventListener("change", e => {
+  $("thrOcr").disabled = !e.target.checked;
+  $("thrOcrVal").style.opacity = e.target.checked ? 1 : .4;
+});
+
+// 擦除强度：三档决定的不只是阈值，还有清扫机制；后端按档位取预设
+const POWER = {
+  mild:   { thr: 0.90, ocr: 0.95 },
+  normal: { thr: 0.80, ocr: 0.88 },
+  strong: { thr: 0.55, ocr: 0.70 },
+};
+let power = "normal";
+function setPower(k){
+  power = k;
+  const v = POWER[k];
+  $("thr").value = v.thr;      $("thrVal").textContent = v.thr.toFixed(2);
+  $("thrOcr").value = v.ocr;   $("thrOcrVal").textContent = v.ocr.toFixed(2);
+  document.querySelectorAll("#powerSeg .seg-btn").forEach(b =>
+    b.classList.toggle("active", b.dataset.power === k));
+}
+function syncPowerFromThr(){
+  const t = +$("thr").value;
+  const hit = Object.keys(POWER).find(k => Math.abs(POWER[k].thr - t) < 0.005);
+  // 手动改滑块就不再算预设档，后端会用滑块上的阈值
+  power = hit || "custom";
+  document.querySelectorAll("#powerSeg .seg-btn").forEach(b =>
+    b.classList.toggle("active", b.dataset.power === power));
+}
+document.querySelectorAll("#powerSeg .seg-btn").forEach(b =>
+  b.addEventListener("click", () => setPower(b.dataset.power)));
+
+// 分页方式已移到右侧预览里（拖线 / 一键切换），这里只保留提交参数的组装
+function paramsOf(i){
+  const st = pvState.get(i);
+  const o = {};
+  if (!st || !st.ok) return o;
+  if (st.dirty){
+    o.corners = st.corners
+      .map(p => (p[0] / st.scale).toFixed(1) + "," + (p[1] / st.scale).toFixed(1))
+      .join(",");
+  }
+  if (st.splitChoice === "none"){
+    o.split = "none";
+  }else if (st.splitChoice === "both"){
+    o.split = "both";
+    o.split_x = (st.splitX == null ? 0.5 : st.splitX).toFixed(4);
+  }
+  // 只要动过（改了框、改了分页），方向就必须锁定成预览时那个，
+  // 否则后端重判方向会让用户画的坐标整体错位
+  if (st.dirty || st.splitChoice !== "auto") o.angle = String(st.angle);
+  return o;
+}
+
+function toast(msg){
+  const t = $("toast");
+  t.textContent = msg; t.classList.add("show");
+  clearTimeout(t._h);
+  t._h = setTimeout(() => t.classList.remove("show"), 2600);
+}
+
+function setStatus(mode, text){
+  const s = $("status");
+  s.className = "status " + mode;
+  $("statusText").textContent = text;
+}
+
+function setProgress(pct, stage){
+  pct = Math.max(0, Math.min(100, Number(pct) || 0));
+  $("progFill").style.width = pct + "%";
+  $("progPct").textContent = pct + "%";
+  if (stage) $("progStage").textContent = stage;
+}
+
+/* ---------------- 窗口存活心跳 ----------------
+   页面每 3 秒 ping 一次；窗口关闭时用 sendBeacon 主动告别。
+   启动器据此在窗口关掉后立刻退出，不留下后台进程和黑窗口。 */
+setInterval(() => { fetch("/api/ping", { method:"POST" }).catch(() => {}); }, 3000);
+["pagehide", "beforeunload"].forEach(ev =>
+  window.addEventListener(ev, () => {
+    try { navigator.sendBeacon("/api/bye"); } catch (e) { /* 忽略 */ }
+  }));
+
+/* ---------------- 载入与轮询 ---------------- */
+// 支持 ?job=<id> 直接打开某次结果（刷新页面、重开窗口不会丢结果）
+const autoJob = new URLSearchParams(location.search).get("job");
+if (autoJob){
+  jobId = autoJob;
+  $("progWrap").style.display = "block";
+  $("runBtn").disabled = true;
+  setStatus("run", "正在载入结果…");
+  poll();
+}
+
+$("backToPv").addEventListener("click", () => {
+  $("editorWrap").style.display = "none";
+  $("exportBar").style.display = "none";
+  if (pvIdx >= 0 && pvState.size) showPreview(pvIdx);
+  else { $("pvWrap").style.display = "none"; $("emptyHint").style.display = "block"; }
+});
+
+$("runBtn").addEventListener("click", async () => {
+  if (!selectedFiles.length){ toast("请先选择试卷照片"); return; }
+  // 重跑会重建结果，用户在上面涂白/恢复过的内容会丢，先把话说清楚
+  if (pageMeta.length){
+    const ok = confirm("重新处理会替换当前结果，已经手动涂白或恢复的页面不会保留。继续吗？");
+    if (!ok) return;
+  }
+  $("runBtn").disabled = true;
+  $("errbox").style.display = "none";
+  $("log").style.display = "block";
+  $("log").textContent = "";
+  $("progWrap").style.display = "block";
+  setProgress(0, "准备中…");
+
+  const total = selectedFiles.length;
+  const collected = [];
+  const pdfUrls = [];
+
+  try{
+    for (let k = 0; k < total; k++){
+      const f = selectedFiles[k];
+      setStatus("run", `正在处理第 ${k+1}/${total} 张：${f.name}`);
+      setProgress(Math.round(k / total * 100), `第 ${k+1}/${total} 张 · 提交中`);
+
+      const fd = new FormData();
+      fd.append("file", f);
+      fd.append("thr", $("thr").value);
+      fd.append("ocr", $("ocr").checked ? "1" : "0");
+      fd.append("thr_ocr", $("thrOcr").value);
+      fd.append("tile", $("tile").value);
+      fd.append("power", power || "custom");
+      const extra = paramsOf(k);
+      Object.keys(extra).forEach(kk => fd.append(kk, extra[kk]));
+
+      const r = await fetch("/api/process", { method:"POST", body:fd });
+      const j = await r.json();
+      if (!j.ok) throw new Error(j.error || "提交失败");
+      jobId = j.job_id;
+
+      const data = await waitJob(j.job_id, k, total, f.name);
+      data.pages.forEach((p, idx) => {
+        collected.push({
+          result_url: p.result_url,
+          orig_url: p.orig_url,
+          title: total > 1
+            ? `第 ${k+1} 张（${f.name}）· 第 ${idx+1} 页`
+            : `第 ${idx+1} 页`
+        });
+      });
+      if (data.pdf_url) pdfUrls.push(data.pdf_url);
+    }
+
+    setProgress(100, "完成");
+    setStatus("done", total > 1
+      ? `${total} 张全部完成，共 ${collected.length} 页，可逐页微调后导出`
+      : "处理完成，可在下方手动微调并导出");
+    renderPages({
+      pages: collected,
+      pdf_url: total === 1 ? pdfUrls[0] : null,
+      multi: total > 1
+    });
+  }catch(err){
+    setStatus("error", "处理失败");
+    showError(err.message);
+  }finally{
+    $("runBtn").disabled = false;
+  }
+});
+
+/* 等单个任务跑完，并把这一张的内部进度换算成整批进度 */
+function waitJob(id, k, total, name){
+  return new Promise((resolve, reject) => {
+    const timer = setInterval(async () => {
+      try{
+        const r = await fetch("/api/status/" + id);
+        const j = await r.json();
+        if (!j.ok){ clearInterval(timer); reject(new Error("任务丢失")); return; }
+        $("log").textContent = j.log || "";
+        $("log").scrollTop = $("log").scrollHeight;
+
+        if (j.status === "running" || j.status === "queued"){
+          const base = k / total * 100, span = 100 / total;
+          setProgress(base + span * (j.progress || 0) / 100,
+            (total > 1 ? `第 ${k+1}/${total} 张 · ` : "") +
+            (j.status === "queued" ? "排队中…" : (j.stage || "处理中")));
+        } else if (j.status === "done"){
+          clearInterval(timer); resolve(j);
+        } else if (j.status === "error"){
+          clearInterval(timer);
+          reject(new Error((total > 1 ? `第 ${k+1} 张「${name}」：` : "") + (j.error || "未知错误")));
+        }
+      }catch(e){ /* 网络抖动继续轮询 */ }
+    }, 1000);
+  });
+}
+
+function poll(){
+  clearInterval(pollTimer);
+  pollTimer = setInterval(async () => {
+    try{
+      const r = await fetch("/api/status/" + jobId);
+      const j = await r.json();
+      if (!j.ok){ clearInterval(pollTimer); setStatus("error","任务丢失"); return; }
+      $("log").textContent = j.log || "";
+      $("log").scrollTop = $("log").scrollHeight;
+
+      if (j.status === "running" || j.status === "queued"){
+        setStatus("run", j.status === "queued" ? "排队中…" : "正在处理，请稍候…");
+        setProgress(j.progress || 0, j.stage || (j.status === "queued" ? "排队中" : "处理中"));
+      } else if (j.status === "done"){
+        clearInterval(pollTimer);
+        $("runBtn").disabled = false;
+        setProgress(100, "完成");
+        setStatus("done", "处理完成，可在下方手动微调并导出");
+        renderPages(j);
+      } else if (j.status === "error"){
+        clearInterval(pollTimer);
+        $("runBtn").disabled = false;
+        setStatus("error", "处理失败");
+        showError(j.error || "未知错误");
+      }
+    }catch(e){ /* 网络抖动时继续轮询 */ }
+  }, 1000);
+}
+
+function showError(msg){
+  const box = $("errbox");
+  box.style.display = "block";
+  box.textContent = msg;
+}
+
+/* ---------------- 页面渲染与画布编辑 ---------------- */
+/* ---- 预览画布全局交互：中键平移、窗口重排 ---- */
+let gPan = null;
+document.addEventListener("mousedown", e => {
+  const w = e.target && e.target.closest && e.target.closest(".canvas-wrap");
+  if (e.button === 1 && w) e.preventDefault();   // 关掉 Edge 的中键自动滚动
+});
+document.addEventListener("pointerdown", e => {
+  const w = e.target && e.target.closest && e.target.closest(".canvas-wrap");
+  if (e.button !== 1 || !w) return;
+  e.preventDefault();
+  gPan = { w, x:e.clientX, y:e.clientY, sl:w.scrollLeft, st:w.scrollTop };
+  w.classList.add("dragging");
+}, true);
+window.addEventListener("pointermove", e => {
+  if (!gPan) return;
+  gPan.w.scrollLeft = gPan.sl - (e.clientX - gPan.x);
+  gPan.w.scrollTop  = gPan.st - (e.clientY - gPan.y);
+});
+["pointerup","pointercancel"].forEach(ev => window.addEventListener(ev, () => {
+  if (!gPan) return;
+  gPan.w.classList.remove("dragging");
+  gPan = null;
+}));
+let resizeTimer = null;
+window.addEventListener("resize", () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => {
+    const ed = editors[curIdx];
+    if (ed && ed.refresh) ed.refresh();
+  }, 120);
+});
+
+// ← / → 翻页
+document.addEventListener("keydown", e => {
+  if (!editors.length) return;
+  const t = e.target;
+  if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return;
+  if (e.key === "ArrowLeft")  { e.preventDefault(); setCurPage(curIdx - 1); }
+  if (e.key === "ArrowRight") { e.preventDefault(); setCurPage(curIdx + 1); }
+});
+
+/* 切到某一页：多页共用一套工具栏和一个窗口，翻页只切显示 */
+function setCurPage(i){
+  const n = editors.length;
+  if (!n) return;
+  i = Math.max(0, Math.min(n - 1, i));
+  curIdx = i;
+  document.querySelectorAll("#pages .page-card").forEach((c, k) => {
+    c.classList.toggle("cur", k === i);
+  });
+  const th = $("thumbs");
+  if (th) Array.prototype.forEach.call(th.children, (t, k) => t.classList.toggle("cur", k === i));
+  const pv = $("prevPage"), nx = $("nextPage");
+  if (pv) pv.disabled = (i === 0);
+  if (nx) nx.disabled = (i === n - 1);
+  const meta = pageMeta[i] || {};
+  const side = meta.name === "left" ? " · 左页" : meta.name === "right" ? " · 右页" : "";
+  const info = $("pinfo");
+  if (info){
+    info.textContent = "第 " + (i + 1) + " 页" + side;
+    if (jobName){
+      const sub = document.createElement("span");
+      sub.className = "sub";
+      sub.textContent = "· " + jobName;
+      info.appendChild(sub);
+    }
+  }
+  if ($("pcount")) $("pcount").textContent = "第 " + (i + 1) + " / " + n + " 页";
+  const ed = editors[i];
+  if (ed && ed.refresh) ed.refresh();
+}
+
+function renderPages(data){
+  $("emptyHint").style.display = "none";
+  $("pvWrap").style.display = "none";      // 结果出来先收起预览，想改范围用「改裁剪范围」叫回来
+  $("exportBar").style.display = "flex";
+  $("editorWrap").style.display = "block";
+  const wrap = $("pages");
+  wrap.innerHTML = "";
+  editors = [];
+  pageMeta = data.pages.map(p => p);
+  jobName = data.input_name || "";
+
+  data.pages.forEach((p, i) => {
+    const card = document.createElement("div");
+    card.className = "card page-card";
+    card.dataset.idx = i;
+    card.innerHTML = `
+      <div class="canvas-wrap">
+        <div class="canvas-stage">
+          <canvas></canvas>
+          <img class="orig-overlay" alt="矫正原图">
+        </div>
+      </div>`;
+    wrap.appendChild(card);
+
+    const canvas = card.querySelector("canvas");
+    const overlay = card.querySelector(".orig-overlay");
+    const stage = card.querySelector(".canvas-stage");
+    const wrapEl = card.querySelector(".canvas-wrap");
+    const zoomVal = document.querySelector("#editorWrap .gtoolbar .zv");
+    const ctx = canvas.getContext("2d", { willReadFrequently:true });
+    let mode = "white";
+    let brush = 24;              // 屏幕上的笔刷直径（px），随缩放自动换算成原图像素
+    let drawing = false, last = null;
+    const undoStack = [];
+    const origCanvas = document.createElement("canvas");
+    const origCtx = origCanvas.getContext("2d");
+
+    // 缩放状态：zoom 是相对“适应窗口”的倍数，fitS 是适应窗口时的显示比例
+    let zoom = 1, fitS = 1, dispScale = 1;
+
+    const ed = { canvas, ctx, origCanvas, undoStack, get brush(){return brush;} };
+    editors.push(ed);
+
+    // 加载结果图
+    const img = new Image();
+    img.onload = () => {
+      canvas.width = img.naturalWidth;
+      canvas.height = img.naturalHeight;
+      ctx.drawImage(img, 0, 0);
+      computeFit();
+      applyZoom();
+    };
+    img.src = p.result_url + "?t=" + Date.now();
+
+    // 加载矫正原图（恢复源 + 对比层）
+    const oimg = new Image();
+    oimg.onload = () => {
+      origCanvas.width = oimg.naturalWidth;
+      origCanvas.height = oimg.naturalHeight;
+      origCtx.drawImage(oimg, 0, 0);
+      overlay.src = p.orig_url + "?t=" + Date.now();
+    };
+    oimg.src = p.orig_url + "?t=" + Date.now();
+
+    // 模式与笔刷由全局工具栏调用（多页共用一套）
+    sizeValUpdate();
+    function sizeValUpdate(){ $("bsVal").textContent = brush; }
+
+    /* ---------- 缩放 ---------- */
+    function computeFit(){
+      if (!canvas.width) return;
+      const availW = Math.max(200, wrapEl.clientWidth - 16);
+      const availH = Math.max(240, window.innerHeight - 300);
+      fitS = Math.min(availW / canvas.width, availH / canvas.height);
+    }
+    function applyZoom(){
+      if (!canvas.width || !fitS) return;
+      const s = fitS * zoom;
+      const w = Math.max(1, Math.round(canvas.width * s));
+      const h = Math.max(1, Math.round(canvas.height * s));
+      canvas.style.width = w + "px";  canvas.style.height = h + "px";
+      overlay.style.width = w + "px"; overlay.style.height = h + "px";
+      stage.style.width = w + "px";   stage.style.height = h + "px";
+      dispScale = w / canvas.width;   // 屏幕上 1px 对应多少原图像素
+      zoomVal.textContent = Math.round(zoom * 100) + "%";
+    }
+    // z 为相对适应窗口的倍数；anchor 传入事件时，以鼠标位置为中心缩放
+    function setZoom(z, anchor){
+      if (!canvas.width) return;
+      let cx = 0, cy = 0;
+      if (anchor){
+        const r = stage.getBoundingClientRect();
+        const s0 = fitS * zoom;
+        cx = (anchor.clientX - r.left) / s0;
+        cy = (anchor.clientY - r.top) / s0;
+      }
+      zoom = Math.min(8, Math.max(0.2, z));
+      applyZoom();
+      if (anchor){
+        const r2 = stage.getBoundingClientRect();
+        const s1 = fitS * zoom;
+        wrapEl.scrollLeft += (r2.left + cx * s1) - anchor.clientX;
+        wrapEl.scrollTop  += (r2.top  + cy * s1) - anchor.clientY;
+      }
+    }
+    // 缩放统一走全局工具栏；这里只保留滚轮与中键平移
+    // Ctrl / ⌘ + 滚轮缩放，以鼠标位置为锚点
+    wrapEl.addEventListener("wheel", e => {
+      if (!(e.ctrlKey || e.metaKey)) return;
+      e.preventDefault();
+      setZoom(zoom * (e.deltaY < 0 ? 1.12 : 1 / 1.12), e);
+    }, { passive:false });
+    wrapEl.addEventListener("mousedown", e => { if (e.button === 1) e.preventDefault(); });
+    // 供全局 resize 回调使用
+    ed.refresh = () => { computeFit(); applyZoom(); };
+
+    // 撤销 / 看原图 / 下载 也由全局工具栏按当前页调用，挂到 ed 上
+    ed.undo = () => {
+      const snap = undoStack.pop();
+      if (snap) ctx.putImageData(snap, 0, 0);
+      else toast("没有可撤销的操作");
+    };
+    ed.orig = on => wrapEl.classList.toggle("show-orig", on);
+    ed.download = () => {
+      canvas.toBlob(blob => {
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = `第${i+1}页_手动编辑.png`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      }, "image/png");
+    };
+    ed.setMode = m => { mode = m; };
+    ed.setBrush = v => { brush = v; $( "bsVal" ).textContent = v; };
+    ed.zoomIn = () => setZoom(zoom * 1.25);
+    ed.zoomOut = () => setZoom(zoom / 1.25);
+    ed.fit = () => { zoom = 1; computeFit(); applyZoom(); wrapEl.scrollTo({ left:0, top:0 }); };
+
+    // 画笔
+    function pos(e){
+      const r = canvas.getBoundingClientRect();
+      return {
+        x: (e.clientX - r.left) * canvas.width / r.width,
+        y: (e.clientY - r.top) * canvas.height / r.height
+      };
+    }
+    function strokeTo(a, b){
+      // 笔刷按“屏幕尺寸”定义：放大后同样的笔刷落在更少的原图像素上，涂得更精细
+      const r = Math.max(0.5, (brush / 2) / Math.max(0.02, dispScale));
+      if (mode === "white"){
+        ctx.globalCompositeOperation = "source-over";
+        ctx.strokeStyle = "#ffffff";
+        ctx.fillStyle = "#ffffff";
+        ctx.lineWidth = Math.max(1, r * 2);
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+      } else {
+        // 从原图按圆形笔刷复制，clip 避免方形边缘
+        const steps = Math.max(1, Math.ceil(Math.hypot(b.x-a.x, b.y-a.y) / Math.max(0.5, r*0.5)));
+        for (let s=0; s<=steps; s++){
+          const t = s/steps;
+          const x = a.x + (b.x-a.x)*t, y = a.y + (b.y-a.y)*t;
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(x, y, r, 0, Math.PI*2);
+          ctx.clip();
+          ctx.drawImage(origCanvas, x-r, y-r, r*2, r*2, x-r, y-r, r*2, r*2);
+          ctx.restore();
+        }
+      }
+    }
+    canvas.addEventListener("pointerdown", e => {
+      if (e.button !== 0) return;   // 中键留给平移
+      if (!origCanvas.width && mode === "restore"){ toast("原图尚未加载完成"); return; }
+      canvas.setPointerCapture(e.pointerId);
+      drawing = true;
+      // 保存整页快照用于撤销（最多 8 步）
+      undoStack.push(ctx.getImageData(0, 0, canvas.width, canvas.height));
+      if (undoStack.length > 8) undoStack.shift();
+      last = pos(e);
+      strokeTo(last, last);
+    });
+    canvas.addEventListener("pointermove", e => {
+      if (!drawing) return;
+      const p = pos(e);
+      strokeTo(last, p);
+      last = p;
+    });
+    ["pointerup","pointercancel","pointerleave"].forEach(ev =>
+      canvas.addEventListener(ev, () => { drawing = false; last = null; }));
+  });
+
+  // ---------- 页签、翻页、全局工具栏 ----------
+  const thumbs = $("thumbs");
+  thumbs.innerHTML = "";
+  pageMeta.forEach((p, i) => {
+    const t = document.createElement("div");
+    t.className = "thumb" + (i === 0 ? " cur" : "");
+    t.title = "第 " + (i + 1) + " 页" + (jobName ? " · " + jobName : "");
+    t.innerHTML = `<img src="${p.result_url}" alt=""><span class="no">${i + 1}</span>`;
+    t.onclick = () => setCurPage(i);
+    thumbs.appendChild(t);
+  });
+
+  $("prevPage").onclick = () => setCurPage(curIdx - 1);
+  $("nextPage").onclick = () => setCurPage(curIdx + 1);
+
+  const gtb = document.querySelector("#editorWrap .gtoolbar");
+  const curEd = () => editors[curIdx];
+
+  gtb.querySelectorAll(".mode-btn").forEach(b => {
+    b.onclick = () => {
+      gtb.querySelectorAll(".mode-btn").forEach(x => x.classList.toggle("active", x === b));
+      const ed = curEd(); if (ed) ed.setMode(b.dataset.mode);
+    };
+  });
+  const brushInput = gtb.querySelector(".brush-size");
+  brushInput.oninput = () => { const ed = curEd(); if (ed) ed.setBrush(+brushInput.value); };
+  gtb.querySelector(".zoom-in").onclick  = () => { const ed = curEd(); if (ed) ed.zoomIn(); };
+  gtb.querySelector(".zoom-out").onclick = () => { const ed = curEd(); if (ed) ed.zoomOut(); };
+  gtb.querySelector(".zoom-fit").onclick = () => { const ed = curEd(); if (ed) ed.fit(); };
+  gtb.querySelector(".undo-btn").onclick = () => { const ed = curEd(); if (ed) ed.undo(); };
+  gtb.querySelector(".dl-page").onclick  = () => { const ed = curEd(); if (ed) ed.download(); };
+  const origBtn = gtb.querySelector(".orig-btn");
+  origBtn.addEventListener("pointerdown", e => {
+    e.preventDefault();
+    const ed = curEd(); if (ed) ed.orig(true);
+  });
+  ["pointerup","pointerleave","pointercancel"].forEach(ev =>
+    origBtn.addEventListener(ev, () => { const ed = curEd(); if (ed) ed.orig(false); }));
+
+  setCurPage(0);
+
+  const autoBtn = $("dlAutoPdf");
+  if (data.pdf_url){
+    autoBtn.style.display = "";
+    autoBtn.onclick = () => window.open(data.pdf_url, "_blank");
+  } else {
+    autoBtn.style.display = "none";
+  }
+
+  // 导出编辑后 PDF
+  $("exportPdf").onclick = async (e) => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    btn.textContent = "正在合成 PDF…";
+    try{
+      const images = editors.map(ed => ed.canvas.toDataURL("image/png"));
+      const r = await fetch("/api/export", {
+        method:"POST",
+        headers:{"Content-Type":"application/json"},
+        body: JSON.stringify({ job_id: jobId, images, name: "试卷重练" })
+      });
+      if (!r.ok){
+        const j = await r.json().catch(()=>({}));
+        throw new Error(j.error || ("导出失败 " + r.status));
+      }
+      const blob = await r.blob();
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "试卷重练_手动编辑.pdf";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      toast("已导出编辑后的 PDF");
+    }catch(err){
+      toast(err.message);
+    }finally{
+      btn.disabled = false;
+      btn.textContent = "导出编辑后 PDF";
+    }
+  };
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,38 @@
+试卷重练（Exam Cleaner）
+Copyright 2026
+
+本产品包含或使用了以下第三方项目与模型，特此声明来源与许可：
+
+1. DIS / IS-Net（手写分割模型）
+   代码：https://github.com/xuebinqin/DIS
+   论文：Qi, X., et al. "Highly Accurate Dichotomous Image Segmentation", ECCV 2022
+   许可：Apache License 2.0
+   说明：models/HandwritingEraser/isnet5.onnx 由该项目的 IS-Net 结构导出为 ONNX，
+        权重来源为上游发布的 publicity 权重。本仓库不随源码分发权重文件，
+        安装包与 Release 附件另行提供。
+
+2. Handwriting-Removal-DIS（流水线参考实现）
+   代码：https://github.com/Ivan-Han/Handwriting-Removal-DIS
+   许可：MIT License, Copyright (c) 2025 Ivan He
+   说明：手写擦除流水线的阶段划分参考了该项目。
+
+3. LaMa（可选修复后端）
+   代码：https://github.com/advimman/lama
+   许可：Apache License 2.0
+   说明：big-lama.pt 仅在使用 --inpaint lama 时加载，不属于默认路径。
+
+4. RapidaOCR（印刷文字检测与识别）
+   代码：https://github.com/RapidAI/RapidOCR
+   许可：Apache License 2.0
+
+5. DocUnfold（实验性，未进入默认流水线）
+   代码：https://github.com/CXH-Research/DocUnfold
+   许可：MIT License, Copyright (c) 2025 CXH-Research
+   说明：经离线对照实验判定不适用本场景（见 docs/experiments.md），
+        权重与本仓库无关，不提供下载。
+
+6. 其它依赖（ONNX Runtime、OpenCV、PyTorch、Flask、img2pdf、NumPy）
+   许可分别为 MIT / Apache-2.0 / BSD-3-Clause / BSD-3-Clause / LGPL-3.0 / BSD-3-Clause，
+   详见各自项目。
+
+数据集声明：本仓库不包含 DIS5K 或任何其它第三方数据集。

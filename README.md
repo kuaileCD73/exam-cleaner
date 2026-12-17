@@ -4,6 +4,8 @@
 
 拍张照片 → 自动转正、矫正、美化、擦掉手写和批改痕迹 → 得到干净的空白卷（图片或 A4 PDF）。不调用任何商业 OCR / 修图 API，纯本地开源方案。
 
+**直接下载**：[最新版本（Windows 安装包）](https://github.com/kuaileCD73/exam-cleaner/releases/latest) · Windows 10/11 64 位 · 约 284 MB · 内含 Python 运行时与模型，装完即用，不用配环境
+
 ![主界面](docs/screenshots/ui-main.png)
 
 ---

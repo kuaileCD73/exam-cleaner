@@ -73,7 +73,7 @@
 ### 方式一：Windows 安装包（适合普通用户）
 
 1. 到 [Releases](https://github.com/kuaileCD73/exam-cleaner/releases/latest) 下载最新的 `ExamCleaner-Setup-v*.exe`（约 284 MB，内含 Python 运行时与模型，无需另外装环境）
-2. 直接双击安装。如果弹出「Windows 已保护你的电脑」，这是程序没用付费证书签名时的常规提示，不是报病毒：点「更多信息」→「仍要运行」
+2. 直接双击安装。Windows 可能弹出一个蓝底的「Windows 已保护你的电脑」（SmartScreen），写着「发布者：未知」——这是程序没用商业代码签名证书时的常规提示，不代表有病毒：点右下角**「仍要运行」**即可
 3. 如果旧版本还在后台跑（隐藏的 `pythonw.exe`），安装器会列出进程名和 PID，点「是」自动结束并继续装，不用去任务管理器里翻
 4. 装完默认落在 `%LOCALAPPDATA%\试卷重练`，自动创建桌面与开始菜单快捷方式
 5. 双击「试卷重练」启动

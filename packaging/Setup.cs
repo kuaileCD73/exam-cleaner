@@ -342,14 +342,15 @@ namespace ExamCleanerSetup
     {
         private const string AppName = "试卷重练";
         private static bool Silent;
-        private const string Version = "1.28";
+        private const string Version = "1.32";
         private const string Intro =
             "试卷重练 v" + Version + "\n\n" +
             "离线把写过的试卷还原成空白卷：自动转正、透视矫正、美化、擦除手写与批改痕迹，" +
             "输出图片或 A4 PDF。横着拍、拍倒了也能自动摆正。\n\n" +
-            "本次更新：①安装时可以自己选安装位置，窗口里直接显示实际路径，也能换到空间更大的盘；" +
-            "②选好路径会先试写一次，装到没有写权限的目录会当场提示，不会解压到一半才失败；" +
-            "③选择窗口里显示目标盘的剩余空间；④界面上方提示旧版本残留，避免装出两份。\n\n" +
+            "本次更新：①安装时如果程序的后台服务还在运行，安装器会把进程名和 PID 列出来，" +
+            "点一下「是」就自动结束并继续装，不会再出现\"提示要关闭、却找不到能关的进程\"；" +
+            "②解压撞上被占用的文件时会指名到具体路径，并说明下一步该怎么做；" +
+            "③界面小改：页面大标题改成一句功能说明，「下载当前页图片」并入导出条，与「导出 PDF」并排。\n\n" +
             "全程本机运行，不联网、不上传图片、无任何费用。\n\n" +
             "安装位置：下一步可选，默认 %LOCALAPPDATA%\\试卷重练\n占用空间：约 1 GB\n\n是否现在安装？";
 
@@ -419,12 +420,57 @@ namespace ExamCleanerSetup
                         if (r2 != DialogResult.Yes) return 0;
                     }
 
-                    // 程序正在运行时文件被占用，解压会失败，先让用户关掉
-                    if (IsRunning(target))
+                    // 后台进程占用问题在下面的公共块里统一处理（静默安装也要处理）
+                }
+
+                // 程序还在后台跑时文件被占用，解压会中途失败。
+                // 只弹一句「请先关闭」没有用：服务是 pythonw 隐藏运行的，
+                // 任务管理器里看不到、也没有窗口可以关，用户会彻底卡在安装这一步。
+                var busyProcs = FindTargetProcesses(target);
+                string lockedFile = busyProcs.Count > 0 ? null : FirstLockedFile(target);
+                if (busyProcs.Count > 0 || lockedFile != null)
+                {
+                    var sb = new System.Text.StringBuilder();
+                    sb.Append("「" + AppName + "」还有后台进程在运行，安装无法覆盖它的程序文件：\n\n");
+                    int shown = 0;
+                    foreach (var bp in busyProcs)
                     {
-                        MessageBox.Show(
-                            "检测到「" + AppName + "」正在运行。\n\n请先关闭它的窗口，再点确定继续安装。",
-                            AppName + " 安装程序", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        if (shown >= 6) { sb.Append("    …\n"); break; }
+                        string nm = "python";
+                        try { nm = bp.ProcessName; } catch { }
+                        sb.Append("    " + nm + ".exe（PID " + bp.Id + "）\n");
+                        shown++;
+                    }
+                    if (busyProcs.Count == 0)
+                        sb.Append("    文件仍被占用：" + lockedFile + "\n");
+                    sb.Append("\n这些进程是程序启动的隐藏后台服务，任务栏和窗口列表里都看不到，"
+                            + "所以没法手动关闭。\n\n"
+                            + "点「是」：自动结束它们并继续安装（未保存的编辑会丢失）\n"
+                            + "点「否」：先自己处理，退出安装");
+
+                    // 静默安装没人点按钮，直接结束占用进程
+                    if (!silent)
+                    {
+                        var rc = MessageBox.Show(sb.ToString(), AppName + " 安装程序",
+                            MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+                        if (rc != DialogResult.Yes) return 0;
+                    }
+
+                    foreach (var bp in busyProcs)
+                    {
+                        try { bp.Kill(); } catch { }
+                        try { bp.WaitForExit(3000); } catch { }
+                    }
+                    System.Threading.Thread.Sleep(900);
+
+                    var left = FindTargetProcesses(target);
+                    string still = FirstLockedFile(target);
+                    if (left.Count > 0 || still != null)
+                    {
+                        Fail("仍有程序占用安装目录里的文件，无法覆盖。\n\n"
+                             + (still != null ? "被占用：" + still + "\n\n" : "")
+                             + "请重启电脑后再运行安装程序。");
+                        return 1;
                     }
                 }
 
@@ -451,10 +497,21 @@ namespace ExamCleanerSetup
                             continue;
                         }
                         Directory.CreateDirectory(Path.GetDirectoryName(dest));
-                        using (var src = entry.Open())
-                        using (var dst = new FileStream(dest, FileMode.Create, FileAccess.Write, FileShare.None))
+                        try
                         {
-                            src.CopyTo(dst, 1 << 20);
+                            using (var src = entry.Open())
+                            using (var dst = new FileStream(dest, FileMode.Create, FileAccess.Write, FileShare.None))
+                            {
+                                src.CopyTo(dst, 1 << 20);
+                            }
+                        }
+                        catch (IOException ioe)
+                        {
+                            // 别只甩一句 "正由另一进程使用"：要指到具体文件，用户才知道下一步干嘛
+                            throw new IOException("无法写入文件：\n" + dest
+                                + "\n\n该文件正被其它程序占用（多是「" + AppName
+                                + "」的后台服务仍在运行，或安全软件正在扫描）。"
+                                + "\n请重启电脑后再运行安装程序。", ioe);
                         }
                         if (form != null && (done % 40 == 0 || done == total))
                         {
@@ -582,27 +639,77 @@ namespace ExamCleanerSetup
             catch { /* 注册表不可写不影响使用 */ }
         }
 
-        /// <summary>目标目录下是否有正在运行的 python/pythonw 进程。</summary>
-        private static bool IsRunning(string target)
+        /// <summary>
+        /// 找出可执行文件就在安装目录里的进程（不限进程名：主服务是 python.exe /
+        /// pythonw.exe，处理中的子进程也是）。这些进程一定加载了 runtime 下的 DLL，
+        /// 安装时覆盖文件会失败，必须先结束。
+        /// </summary>
+        private static System.Collections.Generic.List<Process> FindTargetProcesses(string target)
         {
+            var found = new System.Collections.Generic.List<Process>();
             try
             {
-                string exeDir = Path.GetFullPath(target).TrimEnd('\\') + "\\";
+                string dir = Path.GetFullPath(target).TrimEnd('\\') + "\\";
+                int selfId = Process.GetCurrentProcess().Id;
                 foreach (var p in Process.GetProcesses())
                 {
                     try
                     {
-                        string name = p.ProcessName.ToLowerInvariant();
-                        if (name != "python" && name != "pythonw") continue;
-                        string path = p.MainModule.FileName;
-                        if (path != null && path.StartsWith(exeDir, StringComparison.OrdinalIgnoreCase))
-                            return true;
+                        if (p.Id == selfId) continue;
+                        string path;
+                        try { path = p.MainModule.FileName; }
+                        catch { continue; }
+                        if (path != null && path.StartsWith(dir, StringComparison.OrdinalIgnoreCase))
+                            found.Add(p);
                     }
                     catch { }
                 }
             }
             catch { }
-            return false;
+            return found;
+        }
+
+        /// <summary>
+        /// 试着独占打开 runtime 里的关键文件：能被别的进程打开过的文件（即使没找到
+        /// 对应进程，例如杀软正在扫描）也会在这里暴露，返回第一个被占用的路径。
+        /// </summary>
+        private static string FirstLockedFile(string target)
+        {
+            var cands = new System.Collections.Generic.List<string>();
+            string[] rel = { "runtime\\python.exe", "runtime\\pythonw.exe" };
+            foreach (var r in rel)
+            {
+                string f = Path.Combine(target, r);
+                if (File.Exists(f)) cands.Add(f);
+            }
+            try
+            {
+                string dlls = Path.Combine(target, "runtime\\DLLs");
+                if (Directory.Exists(dlls))
+                {
+                    var arr = Directory.GetFiles(dlls, "*.dll");
+                    Array.Sort(arr, StringComparer.OrdinalIgnoreCase);
+                    cands.AddRange(arr);
+                }
+            }
+            catch { }
+            try
+            {
+                string capi = Path.Combine(target, "runtime\\Lib\\site-packages\\onnxruntime\\capi");
+                if (Directory.Exists(capi)) cands.AddRange(Directory.GetFiles(capi, "*.dll"));
+            }
+            catch { }
+
+            foreach (var f in cands)
+            {
+                try
+                {
+                    using (new FileStream(f, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) { }
+                }
+                catch (IOException) { return f; }
+                catch { }
+            }
+            return null;
         }
 
         private static void Fail(string msg)
@@ -625,6 +732,10 @@ namespace ExamCleanerSetup
         }
     }
 }
+
+
+
+
 
 
 

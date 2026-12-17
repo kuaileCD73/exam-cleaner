@@ -1,0 +1,56 @@
+# —— 模型权重（体积大，走 Release 附件，不进仓库）——
+models/**/*.onnx
+models/**/*.pth
+models/**/*.pt
+!models/README.md
+
+# —— 打包产物 ——
+dist/*.exe
+dist/*.zip
+dist/payload_*.zip
+dist/runtime/
+dist/models/
+packaging/_out/
+*.exe.tmp
+
+# —— 运行时与虚拟环境 ——
+runtime/
+.venv/
+.venv_*/
+venv/
+__pycache__/
+*.py[cod]
+*.pyd
+
+# —— 处理产物与任务缓存 ——
+web_jobs/
+output*/
+out*/
+_qa*/
+_exp/
+_diag*/
+_hotfix*/
+交付_*/
+line_qa/
+
+# —— 本地日志与临时文件 ——
+*.log
+启动日志.txt
+webview_profile/
+tmp/
+*.tmp
+.cache/
+
+# —— 编辑器 / 系统 ——
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# —— 个人材料（试卷照片、学生信息，绝不入库）——
+samples/*.jpg
+samples/*.jpeg
+samples/*.png
+samples/*.pdf
+*.heic

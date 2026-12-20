@@ -287,6 +287,8 @@
   .pv-head{display:flex;align-items:baseline;gap:10px;margin-bottom:10px;flex-wrap:wrap}
   .pv-title{font-weight:600;font-size:14px}
   .pv-msg{color:var(--sub);font-size:12.5px}
+  .pv-rot{margin-left:auto;display:flex;gap:8px}
+  .pv-rot button{white-space:nowrap}
   .pv-stage{
     position:relative;background:#ececf1;border-radius:12px;overflow:hidden;
     display:flex;justify-content:center;align-items:center;min-height:240px;
@@ -404,6 +406,10 @@
       <div class="pv-head">
         <span class="pv-title">识别区域</span>
         <span class="pv-msg" id="pvMsg">正在识别页面边界…</span>
+        <span class="pv-rot">
+          <button class="sm" id="pvRotL" title="逆时针 90°（卷子侧着拍时用）">↺ 逆时针</button>
+          <button class="sm" id="pvRotR" title="顺时针 90°（卷子侧着拍时用）">↻ 顺时针</button>
+        </span>
       </div>
       <div class="pv-stage" id="pvStage">
         <canvas id="pvCanvas"></canvas>
@@ -543,15 +549,54 @@ function renderFileList(){
 
 $("clearFiles").addEventListener("click", e => {
   e.stopPropagation();
+  resetWorkspace();
+});
+
+/* 「清空」= 回到刚打开程序的样子：上传区、识别预览、处理进度、结果页一起清掉。
+   以前只清了文件列表，右边的识别区域/结果页会把上一张留着，看着像没清干净。 */
+function resetWorkspace(){
+  try{ clearInterval(pollTimer); }catch(_){}
+
   selectedFiles = [];
   pvState.clear();
   pvObjUrl.forEach(u => { try{ URL.revokeObjectURL(u); }catch(_){} });
   pvObjUrl.clear();
   pvIdx = -1;
+  pvImg = null;
+  renderFileList();
+
+  // 识别区域（裁剪页）
   $("pvWrap").style.display = "none";
   $("pvThumbs").innerHTML = "";
-  renderFileList();
-});
+  $("pvLoading").style.display = "none";
+  $("pvMsg").textContent = "正在识别页面边界…";
+  $("pvHint").textContent = "框看着不对，就拖四个角";
+  const pvc = $("pvCanvas");
+  pvc.width = 0; pvc.height = 0;
+
+  // 处理进度
+  $("progWrap").style.display = "none";
+  $("log").style.display = "none";
+  $("log").textContent = "";
+  $("errbox").style.display = "none";
+  setProgress(0);
+  $("progStage").textContent = "";
+  $("runBtn").disabled = false;
+  setStatus("idle", "等待上传照片");
+
+  // 结果页
+  jobId = null;
+  hasResult = false;
+  pageMeta = [];
+  editors = [];
+  curIdx = 0;
+  autoPdfUrl = null;
+  $("pages").innerHTML = "";
+  $("editorWrap").style.display = "none";
+  $("exportBar").style.display = "none";
+  $("emptyHint").style.display = "block";
+  syncPvActions();
+}
 
 /* ---------------- 上传后预览：识别框 + 分页线 ----------------
    点开照片就先调 /api/detect，把程序判的纸边和分页线画在图上。
@@ -567,15 +612,19 @@ function pvIdxClamp(i){
   return Math.max(0, Math.min(selectedFiles.length - 1, i));
 }
 
-async function detectOne(i){
+async function detectOne(i, forcedAngle){
   const f = selectedFiles[i];
   if (!f) return;
-  pvState.set(i, { loading: true, msg: "正在识别页面边界…" });
+  const prev = pvState.get(i) || {};
+  const startAngle = forcedAngle == null ? (prev.angle | 0) : forcedAngle;
+  pvState.set(i, { loading: true, msg: "正在识别页面边界…", angle: startAngle, rotated: !!prev.rotated });
   if (i === pvIdx) showPreview(i);
   renderPvThumbs();
 
   const fd = new FormData();
   fd.append("file", f);
+  // 只有用户手动转过方向才把角度带上；首次上传不传，后端走自动判方向，保持旧行为
+  if (prev.rotated) fd.append("angle", String(startAngle));
   try{
     const r = await fetch("/api/detect", { method: "POST", body: fd });
     const j = await r.json();
@@ -590,16 +639,29 @@ async function detectOne(i){
       splitChoice: "auto",          // auto = 交给后端自己判，与旧行为一致
       splitX: j.split_x == null ? 0.5 : j.split_x,
       angle: j.angle | 0,
+      rotated: forcedAngle != null || !!prev.rotated,
       dirty: false,
       url: j.preview_url,
       msg: j.is_double ? "判为对开双页 · 已按橙色中线分成左右两页（线可拖）" : ("按单页处理 · " + (j.why || ""))
     });
   }catch(e){
-    pvState.set(i, { ok: false, msg: "页面识别失败，可直接处理", error: e.message });
+    pvState.set(i, { ok: false, msg: "页面识别失败，可直接处理", error: e.message, angle: startAngle });
   }
   if (i === pvIdx) showPreview(i);
   renderPvThumbs();
 }
+
+// 预览里手动旋转：顺时针 dir=1、逆时针 dir=-1，累计角度后带 angle 重新识别。
+// 旋转后四角框、中线都会按新方向重算，提交处理时也把这个角度带上。
+function rotatePv(dir){
+  const st = pvState.get(pvIdx);
+  if (!st || st.loading) return;
+  st.angle = (((st.angle | 0) + dir * 90) % 360 + 360) % 360;
+  st.rotated = true;
+  detectOne(pvIdx, st.angle);
+}
+$("pvRotR").addEventListener("click", () => rotatePv(1));
+$("pvRotL").addEventListener("click", () => rotatePv(-1));
 
 function showPreview(i){
   pvIdx = i;
@@ -991,9 +1053,9 @@ function paramsOf(i){
     o.split = "both";
     o.split_x = (st.splitX == null ? 0.5 : st.splitX).toFixed(4);
   }
-  // 只要动过（改了框、改了分页），方向就必须锁定成预览时那个，
+  // 只要动过（改了框、改了分页、或手动转过方向），方向就必须锁定成预览时那个，
   // 否则后端重判方向会让用户画的坐标整体错位
-  if (st.dirty || st.splitChoice !== "auto") o.angle = String(st.angle);
+  if (st.dirty || st.splitChoice !== "auto" || st.rotated) o.angle = String(st.angle);
   return o;
 }
 

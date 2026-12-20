@@ -53,12 +53,12 @@ def judge_double(page, gx):
     h, w = page.shape[:2]
     wh = w / float(max(1, h))
     gxf = gx / float(max(1, w))
-    if wh < 1.34:
+    if wh < 1.30:
         return False, "宽高比 %.2f，不像对开双页" % wh, wh, gxf
-    if not (0.45 <= gxf <= 0.55):
+    if not (0.42 <= gxf <= 0.58):
         return False, "中缝位置 %.2f 不在正中" % gxf, wh, gxf
     lw, rw = wh * gxf, wh * (1.0 - gxf)
-    if not (0.62 <= lw <= 0.88 and 0.62 <= rw <= 0.88):
+    if not (0.58 <= lw <= 0.88 and 0.58 <= rw <= 0.88):
         return False, "切开两页比例 %.2f/%.2f 不像单页" % (lw, rw), wh, gxf
     if not ec.gutter_is_binding(page, gx):
         return False, "中缝位置有内容，不像装订缝", wh, gxf
@@ -71,6 +71,8 @@ def main():
     ap.add_argument("--out-json", required=True)
     ap.add_argument("--preview", required=True)
     ap.add_argument("--no-orient", action="store_true")
+    ap.add_argument("--angle", type=int, default=-1, choices=[-1, 0, 90, 180, 270],
+                    help="强制顺时针旋转角度；-1 表示交给自动判定")
     args = ap.parse_args()
 
     t0 = time.time()
@@ -93,15 +95,23 @@ def main():
         return 3
     info["detect"] = str(method)
 
-    # 2) 方向归一，按需触发。
-    #    orient 要对 2~4 个候选方向各跑一次 OCR，首次还要初始化引擎，实测 3.8 秒，
-    #    是整个预览里最贵的一步。但它存在的唯一理由是「横拍的竖版卷子宽高比像双页」，
-    #    所以先看纸本身在画面里是竖是横：竖的（宽高比 < 1.15）根本走不到那条判据上，
+    # 2) 方向归一。
+    #    --angle >= 0 是用户在预览里手动转过：照它顺时针转正，不再跑自动 OCR 判方向，
+    #    否则后端重判一次会和用户在预览上画的四点/中线错位。
+    #    --angle = -1 走自动：orient 要对 2~4 个候选方向各跑一次 OCR，是预览里最贵的一步，
+    #    所以先看纸本身在画面里是竖是横：竖的（宽高比 < 1.15）走不到双页判据上，
     #    直接按 0 度出预览，单页从 5.5 秒降到 1 秒内。
-    #    代价是「竖放但倒置」的照片预览会是倒的，用户一眼能看出来；
-    #    这类图只要用户不动框，最终处理仍会跑完整的自动判方向。
+    forced = getattr(args, "angle", -1)
     angle = 0
-    if not args.no_orient:
+    if forced is not None and forced >= 0:
+        angle = forced
+        if forced:
+            img = orient_mod.rotate_by(img, forced)
+            pts, method = ec.detect_page(img)
+            info["detect"] = str(method)
+            print("[方向] 按预览指定顺时针旋转 %d° → %dx%d"
+                  % (forced, img.shape[1], img.shape[0]))
+    elif not args.no_orient:
         bx = pts[:, 0].max() - pts[:, 0].min()
         by = pts[:, 1].max() - pts[:, 1].min()
         wh0 = bx / float(max(1.0, by))

@@ -72,7 +72,7 @@ def _load_config() -> dict:
 def download_dir() -> Path:
     """导出 PDF 的保存目录：config.json 的 download_dir，默认 D:\\试卷重练下载。
 
-    目录建不出来（盘符没了 / 无权限）时依次回落到 安装目录\\下载 → 安装目录，
+    目录建不出来（盘符没了 / 无权限）时依次回落到 安装目录\下载 → 安装目录，
     保证导出不会因为路径问题失败。
     """
     if "p" in _DL_CACHE:
@@ -305,8 +305,14 @@ def scan_outputs(outdir: Path):
         clean_dir = wd / "clean"
         if not clean_dir.exists():
             continue
+        # 规范页名只有 clean_page（单页）/ clean_left / clean_right（双页）。
+        # 目录里的 *_post、debug_*、rawpage_*、colorpage_* 等都是中间产物，
+        # 收进来会让两页对开卷在界面上显示成 4 页。
+        ALLOWED = {"clean_page", "clean_left", "clean_right"}
         for orig in sorted(clean_dir.glob("clean_*.png")):
-            stem = orig.stem  # clean_page / clean_left / clean_right
+            stem = orig.stem
+            if stem not in ALLOWED:
+                continue
             result = None
 
             # 1) 颜色擦除后的最终版（当前主流程的真正产物）
@@ -548,10 +554,25 @@ def api_detect():
         shutil.rmtree(d, ignore_errors=True)
         return jsonify({"ok": False, "error": "保存图片失败：%s" % e}), 500
 
+    # 手动方向：用户在预览里点过旋转就带上 0/90/180/270，quick_detect 照它转正、
+    # 不再自动判方向；不传则 -1 走自动。
+    angle = -1
+    raw_ang = request.form.get("angle")
+    if raw_ang not in (None, ""):
+        try:
+            angle = int(float(raw_ang))
+        except (TypeError, ValueError):
+            shutil.rmtree(d, ignore_errors=True)
+            return jsonify({"ok": False, "error": "angle 不是合法数字"}), 400
+        if angle not in (-1, 0, 90, 180, 270):
+            shutil.rmtree(d, ignore_errors=True)
+            return jsonify({"ok": False, "error": "angle 只能是 0/90/180/270"}), 400
+
     out_json = d / "detect.json"
     preview = d / "preview.jpg"
     cmd = [PY, str(QUICK_DETECT), str(inp),
-           "--out-json", str(out_json), "--preview", str(preview)]
+           "--out-json", str(out_json), "--preview", str(preview),
+           "--angle", str(angle)]
     try:
         subprocess.run(cmd, cwd=str(ROOT), timeout=120,
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
@@ -845,4 +866,3 @@ if __name__ == "__main__":
     opener.daemon = True   # 非 daemon 的 Timer 会拖住退出
     opener.start()
     app.run(host="127.0.0.1", port=8765, threaded=True, debug=False)
-

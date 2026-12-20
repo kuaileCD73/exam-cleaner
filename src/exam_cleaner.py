@@ -770,14 +770,31 @@ def deskew_by_textlines(img, max_deg=6.0, min_lines=8, verbose=True):
 
 
 # ---------- 中缝切分 ----------
-def find_gutter(warped, x0_ratio=0.40, x1_ratio=0.60):
+def find_gutter(warped, x0_ratio=0.45, x1_ratio=0.55):
+    """找对开卷的装订缝列。
+
+    装订缝是一条上下贯穿整页的窄亮带，而某一页下半的空白只是局部低密度。
+    整列平均灰度会被局部空白拉偏（缝被带到 0.56~0.60）。这里把页面分上中下
+    三段，每段分别算列灰度并平滑，用「三段都偏亮」的最小值作为贯穿得分，避免
+    单段空白决定整列。搜索区间收窄在正中一带，低对比折痕上找不到清晰脊时
+    自然落在中点附近，不会被页边或大片空白甩到一侧。
+    """
     h, w = warped.shape[:2]
     gray = cv2.cvtColor(warped, cv2.COLOR_BGR2GRAY)
     x0, x1 = int(w * x0_ratio), int(w * x1_ratio)
-    col_mean = gray[:, x0:x1].mean(axis=0)
+    third = max(1, h // 3)
+    bands = [gray[0:third], gray[third:2 * third], gray[2 * third:]]
     k = max(15, (w // 100) | 1)
-    smooth = cv2.GaussianBlur(col_mean, (k, 1), 0)
-    gx = x0 + int(np.argmin(smooth))
+    smooth = []
+    for b in bands:
+        col = b.mean(axis=0).reshape(1, -1)
+        smooth.append(cv2.GaussianBlur(col, (k, 1), 0).ravel())
+    score = np.min(np.vstack(smooth), axis=0)  # 贯穿亮度：三段都亮才高
+    gx = x0 + int(np.argmax(score[x0:x1]))
+    # 一页疏一页密时，疏页的空白列会把贯穿亮度抬高，缝点被拽向疏页一侧。
+    # 对开卷左右两页宽基本相等，缝贴近几何中点；把检测点向中点折中，避免邻页窄条。
+    mid = w // 2
+    gx = int(round((gx + mid) / 2))
     return gx
 
 
@@ -796,7 +813,10 @@ def gutter_is_binding(warped, gx, band_ratio=0.012):
         return False
     ink_strip = float((gray[:, x0:x1] < 128).mean())
     ink_all = float((gray < 128).mean())
-    return ink_strip <= max(0.006, ink_all * 0.85)
+    # 整页墨量本来就很低（一页疏一页密的对开卷）时，分母太小，0.85 倍会把
+    # 装订缝也误否掉；低密度页放宽到略高于全页，常规页仍保持严格。
+    ratio = 1.05 if ink_all < 0.10 else 0.85
+    return ink_strip <= max(0.012, ink_all * ratio)
 
 
 def split_pages(warped, mode, split_x=None, debug_path=None):
@@ -1200,13 +1220,13 @@ def main():
         gx = find_gutter(warped)
         gxf = gx / float(max(1, w_))
         ok, why = False, ""
-        if wh < 1.34:
-            why = f"宽高比 {wh:.2f} < 1.34，不像对开双页"
-        elif not (0.45 <= gxf <= 0.55):
+        if wh < 1.30:
+            why = f"宽高比 {wh:.2f} < 1.30，不像对开双页"
+        elif not (0.42 <= gxf <= 0.58):
             why = f"中缝位置 {gxf:.2f} 不在正中"
         else:
             lw, rw = wh * gxf, wh * (1.0 - gxf)
-            if not (0.62 <= lw <= 0.88 and 0.62 <= rw <= 0.88):
+            if not (0.58 <= lw <= 0.88 and 0.58 <= rw <= 0.88):
                 why = f"切开两页比例 {lw:.2f}/{rw:.2f} 不像单页"
             elif not gutter_is_binding(warped, gx):
                 why = "中缝位置有内容，不像装订缝"
@@ -1260,4 +1280,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-
